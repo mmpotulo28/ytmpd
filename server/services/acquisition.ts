@@ -29,15 +29,78 @@ export type AcquisitionInput = z.infer<typeof acquisitionSchema>
 
 export async function createAcquisitionJob(input: AcquisitionInput) {
   const sourceUrl = await validatePublicUrl(input.sourceUrl)
-  if (youtubeProvider.canHandle(input.sourceUrl) && input.provider !== "yt-dlp") throw new ApiError("DOWNLOAD_NOT_PERMITTED", "YouTube links are metadata sources by default. Use yt-dlp only for a configured source you have permission to acquire.", 403)
+  if (youtubeProvider.canHandle(input.sourceUrl) && input.provider !== "yt-dlp")
+    throw new ApiError(
+      "DOWNLOAD_NOT_PERMITTED",
+      "YouTube links are metadata sources by default. Use yt-dlp only for a configured source you have permission to acquire.",
+      403
+    )
   if (input.provider === "yt-dlp") {
-    const configured = readConfig().ytdlpAllowedDomains.some((domain) => sourceUrl.hostname === domain || sourceUrl.hostname.endsWith(`.${domain}`))
-    if (!configured) throw new ApiError("DOWNLOAD_NOT_PERMITTED", "This source domain is not configured for yt-dlp acquisition.", 403, "Set YTDLP_ALLOWED_DOMAINS only for sources whose acquisition terms permit it.")
+    const configured = readConfig().ytdlpAllowedDomains.some(
+      (domain) =>
+        sourceUrl.hostname === domain ||
+        sourceUrl.hostname.endsWith(`.${domain}`)
+    )
+    if (!configured)
+      throw new ApiError(
+        "DOWNLOAD_NOT_PERMITTED",
+        "This source domain is not configured for yt-dlp acquisition.",
+        403,
+        "Set YTDLP_ALLOWED_DOMAINS only for sources whose acquisition terms permit it."
+      )
   }
   let trackId = input.trackId
-  if (!trackId) trackId = await createTrack({ title: input.title ?? "Imported audio", artist: input.artist, album: input.album })
+  if (!trackId)
+    trackId = await createTrack({
+      title: input.title ?? "Imported audio",
+      artist: input.artist,
+      album: input.album,
+    })
   const sourceId = input.sourceId ?? createId()
-  if (!input.sourceId) await getDatabase().db.insert(trackSources).values({ id: sourceId, trackId, provider: input.provider, providerTrackId: null, sourceUrl: sourceUrl.toString(), sourceMetadata: JSON.stringify({ title: input.title, artist: input.artist, album: input.album }), availability: "acquisition_requires_confirmation", acquisitionStatus: "queued", createdAt: new Date(), lastCheckedAt: new Date() })
-  const id = await enqueueJob({ trackId, playlistId: input.playlistId, sourceId, outputFormat: input.outputFormat ?? await getSetting("defaultAudioFormat", readConfig().DEFAULT_AUDIO_FORMAT), outputQuality: input.outputQuality ?? await getSetting("defaultAudioBitrate", readConfig().DEFAULT_AUDIO_BITRATE), maximumRetries: await getSetting("maxRetries", readConfig().MAX_RETRIES), outputTemplate: await getSetting("outputTemplate", "{artist} - {title}"), payload: { sourceUrl: sourceUrl.toString(), provider: input.provider, rightsConfirmed: input.rightsConfirmed, title: input.title, artist: input.artist } })
+  if (!input.sourceId)
+    await getDatabase()
+      .db.insert(trackSources)
+      .values({
+        id: sourceId,
+        trackId,
+        provider: input.provider,
+        providerTrackId: null,
+        sourceUrl: sourceUrl.toString(),
+        sourceMetadata: JSON.stringify({
+          title: input.title,
+          artist: input.artist,
+          album: input.album,
+        }),
+        availability: "acquisition_requires_confirmation",
+        acquisitionStatus: "queued",
+        createdAt: new Date(),
+        lastCheckedAt: new Date(),
+      })
+  const id = await enqueueJob({
+    trackId,
+    playlistId: input.playlistId,
+    sourceId,
+    outputFormat:
+      input.outputFormat ??
+      (await getSetting(
+        "defaultAudioFormat",
+        readConfig().DEFAULT_AUDIO_FORMAT
+      )),
+    outputQuality:
+      input.outputQuality ??
+      (await getSetting(
+        "defaultAudioBitrate",
+        readConfig().DEFAULT_AUDIO_BITRATE
+      )),
+    maximumRetries: await getSetting("maxRetries", readConfig().MAX_RETRIES),
+    outputTemplate: await getSetting("outputTemplate", "{artist} - {title}"),
+    payload: {
+      sourceUrl: sourceUrl.toString(),
+      provider: input.provider,
+      rightsConfirmed: input.rightsConfirmed,
+      title: input.title,
+      artist: input.artist,
+    },
+  })
   return { id, trackId, status: "queued" as const }
 }

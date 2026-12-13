@@ -5,5 +5,7 @@ export default defineConfig({
   out: "./server/database/migrations",
   dialect: "sqlite",
   driver: "better-sqlite",
-  dbCredentials: { url: process.env.DATABASE_PATH ?? "./data/wavevault.sqlite" },
+  dbCredentials: {
+    url: process.env.DATABASE_PATH ?? "./data/wavevault.sqlite",
+  },
 })

@@ -26,28 +26,66 @@ const settingsSchema = z.object({
 export async function getSettings() {
   const { db } = getDatabase()
   const rows = await db.select().from(settings)
-  return Object.fromEntries(rows.map(({ key, value }) => [key, safeParse(value)]))
+  return Object.fromEntries(
+    rows.map(({ key, value }) => [key, safeParse(value)])
+  )
 }
 
 export async function updateSettings(input: unknown) {
   const parsed = settingsSchema.safeParse(input)
-  if (!parsed.success) throw new ApiError("INVALID_SETTINGS", "One or more settings are invalid.", 400)
+  if (!parsed.success)
+    throw new ApiError(
+      "INVALID_SETTINGS",
+      "One or more settings are invalid.",
+      400
+    )
   const { db } = getDatabase()
   const now = new Date()
   const values = { ...parsed.data }
   if (values.musicDirectory) {
     const resolved = path.resolve(values.musicDirectory)
     const publicPath = path.resolve(process.cwd(), "public")
-    if (resolved === publicPath || resolved.startsWith(publicPath + path.sep)) throw new ApiError("UNSAFE_PATH", "The music directory cannot be inside public assets.", 400)
+    if (resolved === publicPath || resolved.startsWith(publicPath + path.sep))
+      throw new ApiError(
+        "UNSAFE_PATH",
+        "The music directory cannot be inside public assets.",
+        400
+      )
     await mkdir(resolved, { recursive: true })
     const canonical = await realpath(resolved)
-    const [existingRoot] = await db.select().from(storageRoots).where(eq(storageRoots.path, canonical)).limit(1)
-    await db.update(storageRoots).set({ isDefault: false }).where(eq(storageRoots.isDefault, true))
-    if (existingRoot) await db.update(storageRoots).set({ isDefault: true }).where(eq(storageRoots.id, existingRoot.id))
-    else await db.insert(storageRoots).values({ id: createId(), name: "Music Library", path: canonical, type: "music", isDefault: true, createdAt: now })
+    const [existingRoot] = await db
+      .select()
+      .from(storageRoots)
+      .where(eq(storageRoots.path, canonical))
+      .limit(1)
+    await db
+      .update(storageRoots)
+      .set({ isDefault: false })
+      .where(eq(storageRoots.isDefault, true))
+    if (existingRoot)
+      await db
+        .update(storageRoots)
+        .set({ isDefault: true })
+        .where(eq(storageRoots.id, existingRoot.id))
+    else
+      await db.insert(storageRoots).values({
+        id: createId(),
+        name: "Music Library",
+        path: canonical,
+        type: "music",
+        isDefault: true,
+        createdAt: now,
+      })
     values.musicDirectory = canonical
   }
-  for (const [key, value] of Object.entries(values)) await db.insert(settings).values({ key, value: JSON.stringify(value), updatedAt: now }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(value), updatedAt: now } })
+  for (const [key, value] of Object.entries(values))
+    await db
+      .insert(settings)
+      .values({ key, value: JSON.stringify(value), updatedAt: now })
+      .onConflictDoUpdate({
+        target: settings.key,
+        set: { value: JSON.stringify(value), updatedAt: now },
+      })
   const { refreshQueueConcurrency } = await import("../queue/runner")
   refreshQueueConcurrency()
   return getSettings()
@@ -55,11 +93,18 @@ export async function updateSettings(input: unknown) {
 
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
   const { db } = getDatabase()
-  const [row] = await db.select().from(settings).where(eq(settings.key, key)).limit(1)
-  return row ? safeParse(row.value) as T : fallback
+  const [row] = await db
+    .select()
+    .from(settings)
+    .where(eq(settings.key, key))
+    .limit(1)
+  return row ? (safeParse(row.value) as T) : fallback
 }
 
 function safeParse(value: string) {
-  try { return JSON.parse(value) as unknown } catch { return value }
+  try {
+    return JSON.parse(value) as unknown
+  } catch {
+    return value
+  }
 }
-

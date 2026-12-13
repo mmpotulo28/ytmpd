@@ -30,4 +30,3 @@ Build a private, single-user music library that runs on the user's computer usin
 - All input, URL, process, and filesystem boundaries are validated; failures return stable error envelopes.
 - No fake production data or nonfunctional core controls remain.
 - Unit/integration/E2E tests, lint, TypeScript checks, build, and primary local journeys are run and their results recorded.
-

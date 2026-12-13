@@ -8,36 +8,84 @@ import { eq } from "drizzle-orm"
 import { getDatabase } from "../database"
 import { storageRoots } from "../database/schema"
 import { readConfig } from "../config"
-import { ensureInsideRoot, renderFileTemplate, sanitizeFilename } from "../security/paths"
+import {
+  ensureInsideRoot,
+  renderFileTemplate,
+  sanitizeFilename,
+} from "../security/paths"
 
 export async function getDefaultStorageRoot() {
   const { db } = getDatabase()
-  const [root] = await db.select().from(storageRoots).where(eq(storageRoots.isDefault, true)).limit(1)
+  const [root] = await db
+    .select()
+    .from(storageRoots)
+    .where(eq(storageRoots.isDefault, true))
+    .limit(1)
   if (!root) throw new Error("No default storage root is configured.")
   return root
 }
 
 export function getAppDirectories() {
   const config = readConfig()
-  return { music: config.musicDirectory, temp: config.tempDirectory, artwork: config.artworkDirectory, logs: config.logDirectory }
+  return {
+    music: config.musicDirectory,
+    temp: config.tempDirectory,
+    artwork: config.artworkDirectory,
+    logs: config.logDirectory,
+  }
 }
 
-export async function createOutputPath(root: string, template: string, metadata: { artist?: string; title?: string; album?: string; year?: number; trackNumber?: number }, extension: string) {
-  const directory = path.join(root, sanitizeFilename(metadata.artist ?? "Unknown Artist"), sanitizeFilename(metadata.album ?? "Singles"))
+export async function createOutputPath(
+  root: string,
+  template: string,
+  metadata: {
+    artist?: string
+    title?: string
+    album?: string
+    year?: number
+    trackNumber?: number
+  },
+  extension: string
+) {
+  const directory = path.join(
+    root,
+    sanitizeFilename(metadata.artist ?? "Unknown Artist"),
+    sanitizeFilename(metadata.album ?? "Singles")
+  )
   await mkdir(directory, { recursive: true })
   const base = renderFileTemplate(template, metadata)
   const candidate = `${base}.${extension}`
-  const safe = await ensureInsideRoot(root, path.relative(root, path.join(directory, candidate)), true)
+  const safe = await ensureInsideRoot(
+    root,
+    path.relative(root, path.join(directory, candidate)),
+    true
+  )
   let filePath = safe
   let suffix = 2
   while (await fileExists(filePath)) {
-    filePath = await ensureInsideRoot(root, path.relative(root, path.join(directory, `${base} (${suffix++}).${extension}`)), true)
+    filePath = await ensureInsideRoot(
+      root,
+      path.relative(
+        root,
+        path.join(directory, `${base} (${suffix++}).${extension}`)
+      ),
+      true
+    )
   }
-  return { filePath, relativePath: path.relative(root, filePath), fileName: path.basename(filePath) }
+  return {
+    filePath,
+    relativePath: path.relative(root, filePath),
+    fileName: path.basename(filePath),
+  }
 }
 
 export async function fileExists(filePath: string) {
-  try { await stat(filePath); return true } catch { return false }
+  try {
+    await stat(filePath)
+    return true
+  } catch {
+    return false
+  }
 }
 
 export async function checksumFile(filePath: string) {

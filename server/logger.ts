@@ -6,5 +6,8 @@ import { readConfig } from "./config"
 export const logger = pino({
   name: "wavevault",
   level: readConfig().LOG_LEVEL,
-  redact: { paths: ["*.token", "*.apiKey", "*.sourceUrl", "*.url"], censor: "[redacted]" },
+  redact: {
+    paths: ["*.token", "*.apiKey", "*.sourceUrl", "*.url"],
+    censor: "[redacted]",
+  },
 })

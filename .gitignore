@@ -20,6 +20,27 @@
 # production
 /build
 
+# WaveVault runtime data and local media
+/data/
+/downloads/
+/music/
+/temp/
+/logs/
+/backups/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.partial
+*.partial-*
+*.node
+/.pnpm-store/
+/.tmp-pnpm/
+/playwright-report/
+/test-results/
+/coverage/
+/.next/
+
 # misc
 .DS_Store
 *.pem

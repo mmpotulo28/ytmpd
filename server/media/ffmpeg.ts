@@ -12,13 +12,36 @@ const encoders: Record<string, string[]> = {
   opus: ["-c:a", "libopus"],
 }
 
-export async function convertAudio(input: string, output: string, options: { format: keyof typeof encoders; bitrate: number; metadata?: Record<string, string | undefined>; signal?: AbortSignal }) {
+export async function convertAudio(
+  input: string,
+  output: string,
+  options: {
+    format: keyof typeof encoders
+    bitrate: number
+    metadata?: Record<string, string | undefined>
+    signal?: AbortSignal
+  }
+) {
   const executable = getMediaExecutables().ffmpeg
-  const args = ["-nostdin", "-hide_banner", "-y", "-i", input, "-map", "0:a:0", "-vn", ...encoders[options.format]]
-  if (["mp3", "m4a", "aac", "opus"].includes(options.format)) args.push("-b:a", `${options.bitrate}k`)
-  for (const [key, value] of Object.entries(options.metadata ?? {})) if (value) args.push("-metadata", `${key}=${value.replace(/[\r\n]/g, " ")}`)
+  const args = [
+    "-nostdin",
+    "-hide_banner",
+    "-y",
+    "-i",
+    input,
+    "-map",
+    "0:a:0",
+    "-vn",
+    ...encoders[options.format],
+  ]
+  if (["mp3", "m4a", "aac", "opus"].includes(options.format))
+    args.push("-b:a", `${options.bitrate}k`)
+  for (const [key, value] of Object.entries(options.metadata ?? {}))
+    if (value) args.push("-metadata", `${key}=${value.replace(/[\r\n]/g, " ")}`)
   args.push(output)
-  await runProcess(executable, args, { timeoutMs: 60 * 60_000, signal: options.signal })
+  await runProcess(executable, args, {
+    timeoutMs: 60 * 60_000,
+    signal: options.signal,
+  })
   return path.extname(output).slice(1)
 }
-

@@ -3,7 +3,10 @@ import "server-only"
 import { parseFile } from "music-metadata"
 
 export async function readAudioMetadata(filePath: string) {
-  const metadata = await parseFile(filePath, { duration: true, skipCovers: false })
+  const metadata = await parseFile(filePath, {
+    duration: true,
+    skipCovers: false,
+  })
   const picture = metadata.common.picture?.[0]
   return {
     title: metadata.common.title?.trim() || undefined,
@@ -14,10 +17,15 @@ export async function readAudioMetadata(filePath: string) {
     releaseYear: metadata.common.year,
     trackNumber: metadata.common.track.no,
     duration: metadata.format.duration,
-    bitrate: metadata.format.bitrate ? Math.round(metadata.format.bitrate / 1000) : undefined,
+    bitrate: metadata.format.bitrate
+      ? Math.round(metadata.format.bitrate / 1000)
+      : undefined,
     sampleRate: metadata.format.sampleRate,
     codec: metadata.format.codec,
-    artworkData: picture?.data && picture.data.length <= 8 * 1024 * 1024 ? Buffer.from(picture.data) : undefined,
+    artworkData:
+      picture?.data && picture.data.length <= 8 * 1024 * 1024
+        ? Buffer.from(picture.data)
+        : undefined,
     artworkMimeType: picture?.format,
   }
 }

@@ -12,20 +12,55 @@ export async function GET(request: Request) {
       start(controller) {
         const encoder = new TextEncoder()
         const send = () => {
-          if (request.signal.aborted) { controller.close(); if (timer) clearInterval(timer); return }
-          const rows = getDatabase().native.prepare("SELECT id, job_id, event_type, message, details, created_at FROM job_events WHERE rowid > ? ORDER BY rowid LIMIT 250").all(cursor) as Array<{ id: string; job_id: string; event_type: string; message: string; details: string | null; created_at: number }>
+          if (request.signal.aborted) {
+            controller.close()
+            if (timer) clearInterval(timer)
+            return
+          }
+          const rows = getDatabase()
+            .native.prepare(
+              "SELECT id, job_id, event_type, message, details, created_at FROM job_events WHERE rowid > ? ORDER BY rowid LIMIT 250"
+            )
+            .all(cursor) as Array<{
+            id: string
+            job_id: string
+            event_type: string
+            message: string
+            details: string | null
+            created_at: number
+          }>
           for (const row of rows) {
             cursor += 1
-            controller.enqueue(encoder.encode(`id: ${cursor}\nevent: job\ndata: ${JSON.stringify({ ...row, details: row.details ? JSON.parse(row.details) : null })}\n\n`))
+            controller.enqueue(
+              encoder.encode(
+                `id: ${cursor}\nevent: job\ndata: ${JSON.stringify({ ...row, details: row.details ? JSON.parse(row.details) : null })}\n\n`
+              )
+            )
           }
-          if (!rows.length) controller.enqueue(encoder.encode(": heartbeat\n\n"))
+          if (!rows.length)
+            controller.enqueue(encoder.encode(": heartbeat\n\n"))
         }
         send()
         timer = setInterval(send, 1000)
       },
-      cancel() { if (timer) clearInterval(timer) },
+      cancel() {
+        if (timer) clearInterval(timer)
+      },
     })
-    request.signal.addEventListener("abort", () => { if (timer) clearInterval(timer) }, { once: true })
-    return new Response(body, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" } })
+    request.signal.addEventListener(
+      "abort",
+      () => {
+        if (timer) clearInterval(timer)
+      },
+      { once: true }
+    )
+    return new Response(body, {
+      headers: {
+        "content-type": "text/event-stream; charset=utf-8",
+        "cache-control": "no-cache, no-transform",
+        connection: "keep-alive",
+        "x-accel-buffering": "no",
+      },
+    })
   })
 }

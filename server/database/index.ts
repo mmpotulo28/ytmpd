@@ -36,11 +36,21 @@ export async function initializeDatabase(): Promise<WaveVaultDatabase> {
   native.pragma("foreign_keys = ON")
   native.pragma("busy_timeout = 5000")
   const db = drizzle(native, { schema })
-  migrate(db, { migrationsFolder: path.join(process.cwd(), "server", "database", "migrations") })
+  migrate(db, {
+    migrationsFolder: path.join(
+      process.cwd(),
+      "server",
+      "database",
+      "migrations"
+    ),
+  })
 
   const now = new Date()
   const rootId = "default-music-root"
-  native.prepare(`INSERT OR IGNORE INTO storage_roots (id, name, path, type, is_default, created_at) VALUES (?, ?, ?, ?, 1, ?)`)
+  native
+    .prepare(
+      `INSERT OR IGNORE INTO storage_roots (id, name, path, type, is_default, created_at) VALUES (?, ?, ?, ?, 1, ?)`
+    )
     .run(rootId, "Music Library", config.musicDirectory, "music", now.getTime())
   const defaults: Record<string, unknown> = {
     theme: "dark",
@@ -56,8 +66,11 @@ export async function initializeDatabase(): Promise<WaveVaultDatabase> {
     duplicatePolicy: "preserve",
     acquisitionDomains: config.ytdlpAllowedDomains,
   }
-  const setting = native.prepare("INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)")
-  for (const [key, value] of Object.entries(defaults)) setting.run(key, JSON.stringify(value), now.getTime())
+  const setting = native.prepare(
+    "INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)"
+  )
+  for (const [key, value] of Object.entries(defaults))
+    setting.run(key, JSON.stringify(value), now.getTime())
 
   const value = { native, db }
   globalThis.__wavevaultDatabase = value
@@ -65,11 +78,11 @@ export async function initializeDatabase(): Promise<WaveVaultDatabase> {
 }
 
 export function getDatabase(): WaveVaultDatabase {
-  if (!globalThis.__wavevaultDatabase) throw new Error("WaveVault database has not been initialized.")
+  if (!globalThis.__wavevaultDatabase)
+    throw new Error("WaveVault database has not been initialized.")
   return globalThis.__wavevaultDatabase
 }
 
 export function createId() {
   return randomUUID()
 }
-

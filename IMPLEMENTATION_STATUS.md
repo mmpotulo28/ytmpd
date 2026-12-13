@@ -24,4 +24,3 @@ Updated: 2026-12-13
 ## Verification log
 
 - Not yet run for the WaveVault implementation.
-

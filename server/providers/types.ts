@@ -35,7 +35,12 @@ export type PlaylistMetadata = {
 export type AnalysisResult =
   | { kind: "track"; track: TrackMetadata; notice?: string }
   | { kind: "playlist"; playlist: PlaylistMetadata; notice?: string }
-  | { kind: "choice"; track: TrackMetadata; playlistUrl: string; notice: string }
+  | {
+      kind: "choice"
+      track: TrackMetadata
+      playlistUrl: string
+      notice: string
+    }
 
 export interface MusicProvider {
   id: string
