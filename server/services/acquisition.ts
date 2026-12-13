@@ -29,17 +29,21 @@ export type AcquisitionInput = z.infer<typeof acquisitionSchema>
 
 export async function createAcquisitionJob(input: AcquisitionInput) {
   const sourceUrl = await validatePublicUrl(input.sourceUrl)
-  if (youtubeProvider.canHandle(input.sourceUrl) && input.provider !== "yt-dlp")
+  if (youtubeProvider.canHandle(input.sourceUrl))
     throw new ApiError(
       "DOWNLOAD_NOT_PERMITTED",
-      "YouTube links are metadata sources by default. Use yt-dlp only for a configured source you have permission to acquire.",
+      "YouTube links are supported for metadata discovery only. Media acquisition from YouTube is not enabled.",
       403
     )
   if (input.provider === "yt-dlp") {
-    const configured = readConfig().ytdlpAllowedDomains.some(
+    const configuredDomains = await getSetting(
+      "acquisitionDomains",
+      readConfig().ytdlpAllowedDomains
+    )
+    const configured = configuredDomains.some(
       (domain) =>
-        sourceUrl.hostname === domain ||
-        sourceUrl.hostname.endsWith(`.${domain}`)
+        sourceUrl.hostname === domain.toLowerCase() ||
+        sourceUrl.hostname.endsWith(`.${domain.toLowerCase()}`)
     )
     if (!configured)
       throw new ApiError(

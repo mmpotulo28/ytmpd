@@ -2,14 +2,13 @@ import "server-only"
 
 import PQueue from "p-queue"
 import { randomUUID } from "node:crypto"
-import { and, eq, inArray } from "drizzle-orm"
+import { and, eq, inArray, isNull } from "drizzle-orm"
 import { getDatabase } from "../database"
 import { downloadJobs } from "../database/schema"
 import { logger } from "../logger"
 import {
   appendJobEvent,
   transitionJob,
-  updateJobStatus,
 } from "../services/jobs"
 import { executeJob } from "./processor"
 
@@ -19,6 +18,7 @@ type QueueState = {
   convertQueue: PQueue
   controllers: Map<string, AbortController>
   timer: NodeJS.Timeout
+  recoveryTimer: NodeJS.Timeout
   pumping: boolean
 }
 
@@ -48,9 +48,13 @@ export function startQueueRunner() {
     timer: setInterval(() => {
       void pump(state)
     }, 800),
+    recoveryTimer: setInterval(() => {
+      void recoverExpiredJobs()
+    }, 10_000),
     pumping: false,
   }
   state.timer.unref()
+  state.recoveryTimer.unref()
   globalThis.__wavevaultQueue = state
   void recoverExpiredJobs()
   void pump(state)
@@ -88,6 +92,7 @@ export function stopQueueRunner() {
   const state = globalThis.__wavevaultQueue
   if (!state) return
   clearInterval(state.timer)
+  clearInterval(state.recoveryTimer)
   for (const controller of state.controllers.values())
     controller.abort(new DOMException("Server shutting down", "AbortError"))
   globalThis.__wavevaultQueue = undefined
@@ -163,6 +168,11 @@ function addToQueue(state: QueueState, queue: PQueue, id: string) {
       logger.error({ jobId: id, error }, "queue worker failed")
     } finally {
       clearInterval(heartbeat)
+      getDatabase()
+        .native.prepare(
+          "UPDATE download_jobs SET worker_id = NULL, lease_expires_at = NULL, updated_at = ? WHERE id = ? AND worker_id = ?"
+        )
+        .run(Date.now(), id, state.workerId)
       state.controllers.delete(id)
       void pump(state)
     }
@@ -205,13 +215,21 @@ export async function pauseJob(id: string) {
 }
 
 export async function resumeJob(id: string) {
-  return transitionJob(
-    id,
-    ["paused"],
-    "queued",
-    "queued",
-    "Returned to the queue."
-  )
+  const { db } = getDatabase()
+  const rows = await db
+    .update(downloadJobs)
+    .set({ status: "queued", stage: "queued", updatedAt: new Date() })
+    .where(
+      and(
+        eq(downloadJobs.id, id),
+        eq(downloadJobs.status, "paused"),
+        isNull(downloadJobs.workerId)
+      )
+    )
+    .returning({ id: downloadJobs.id })
+  if (rows.length)
+    await appendJobEvent(id, "queued", "Returned to the queue.")
+  return rows.length > 0
 }
 
 export async function cancelJob(id: string) {
@@ -248,7 +266,8 @@ export async function retryJob(id: string) {
     .where(
       and(
         eq(downloadJobs.id, id),
-        inArray(downloadJobs.status, ["failed", "cancelled"])
+        inArray(downloadJobs.status, ["failed", "cancelled"]),
+        isNull(downloadJobs.workerId)
       )
     )
     .returning({ id: downloadJobs.id })
@@ -273,7 +292,7 @@ export async function resumeAllJobs() {
   await db
     .update(downloadJobs)
     .set({ status: "queued", stage: "queued", updatedAt: new Date() })
-    .where(eq(downloadJobs.status, "paused"))
+    .where(and(eq(downloadJobs.status, "paused"), isNull(downloadJobs.workerId)))
 }
 
 export async function retryFailedJobs() {
@@ -291,7 +310,7 @@ export async function retryFailedJobs() {
       completedAt: null,
       updatedAt: new Date(),
     })
-    .where(eq(downloadJobs.status, "failed"))
+    .where(and(eq(downloadJobs.status, "failed"), isNull(downloadJobs.workerId)))
 }
 
 export async function setJobPriority(id: string, priority: number) {

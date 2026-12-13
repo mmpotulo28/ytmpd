@@ -20,7 +20,16 @@ const settingsSchema = z.object({
   musicDirectory: z.string().min(1).optional(),
   outputTemplate: z.string().min(1).max(180).optional(),
   duplicatePolicy: z.enum(["preserve", "skip", "keep-both"]).optional(),
-  acquisitionDomains: z.array(z.string().min(1)).optional(),
+  acquisitionDomains: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .max(253)
+        .regex(/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/)
+    )
+    .optional(),
 })
 
 export async function getSettings() {

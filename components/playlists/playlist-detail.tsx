@@ -336,7 +336,7 @@ export function PlaylistDetail({ initial }: { initial: Playlist }) {
               onChange={(event) => setRights(event.target.checked)}
               className="accent-[var(--primary)]"
             />
-            I have permission to acquire selected direct audio sources
+            I confirm permission for each selected direct audio job
           </label>
           <Button
             size="sm"

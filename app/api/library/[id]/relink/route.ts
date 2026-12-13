@@ -1,4 +1,5 @@
 import path from "node:path"
+import { stat } from "node:fs/promises"
 import { z } from "zod"
 import { eq } from "drizzle-orm"
 import { apiRoute, apiSuccess, readJson } from "@/server/api"
@@ -30,14 +31,14 @@ export async function POST(
       throw new Error("Media record was not found.")
     const fullPath = await ensureInsideRoot(row.root.path, relativePath)
     const probe = await probeMedia(fullPath)
+    const file = await stat(fullPath)
+    if (!file.isFile()) throw new Error("Selected path is not a file.")
     await db
       .update(mediaFiles)
       .set({
         relativePath: path.relative(row.root.path, fullPath),
         fileName: path.basename(fullPath),
-        fileSize: (await import("node:fs/promises"))
-          .stat(fullPath)
-          .then((file) => file.size),
+        fileSize: file.size,
         checksum: await checksumFile(fullPath),
         codec: probe.codec,
         isMissing: false,

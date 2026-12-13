@@ -17,11 +17,26 @@ type WaveVaultDatabase = {
 declare global {
   // eslint-disable-next-line no-var
   var __wavevaultDatabase: WaveVaultDatabase | undefined
+  // eslint-disable-next-line no-var
+  var __wavevaultDatabasePromise: Promise<WaveVaultDatabase> | undefined
 }
 
 export async function initializeDatabase(): Promise<WaveVaultDatabase> {
   if (globalThis.__wavevaultDatabase) return globalThis.__wavevaultDatabase
+  if (globalThis.__wavevaultDatabasePromise)
+    return globalThis.__wavevaultDatabasePromise
 
+  const initialization = createDatabase()
+  globalThis.__wavevaultDatabasePromise = initialization
+  try {
+    return await initialization
+  } catch (error) {
+    globalThis.__wavevaultDatabasePromise = undefined
+    throw error
+  }
+}
+
+async function createDatabase(): Promise<WaveVaultDatabase> {
   const config = readConfig()
   await Promise.all([
     mkdir(path.dirname(config.databasePath), { recursive: true }),
@@ -57,7 +72,6 @@ export async function initializeDatabase(): Promise<WaveVaultDatabase> {
     defaultAudioFormat: config.DEFAULT_AUDIO_FORMAT,
     defaultAudioBitrate: config.DEFAULT_AUDIO_BITRATE,
     maxConcurrentDownloads: config.MAX_CONCURRENT_DOWNLOADS,
-    maxConcurrentConversions: config.MAX_CONCURRENT_CONVERSIONS,
     maxConcurrentConversions: config.MAX_CONCURRENT_CONVERSIONS,
     maxRetries: config.MAX_RETRIES,
     musicDirectory: config.musicDirectory,

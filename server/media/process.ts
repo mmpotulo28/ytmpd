@@ -1,6 +1,7 @@
 import "server-only"
 
 import { spawn } from "node:child_process"
+import path from "node:path"
 import { ApiError } from "../api"
 import { readConfig } from "../config"
 
@@ -53,8 +54,7 @@ export function runProcess(
         return reject(
           new ApiError(
             "PROCESS_FAILED",
-            stderr.trim().slice(-1200) ||
-              `${command} exited with code ${code}.`,
+            `${path.basename(command)} could not process this media file.`,
             422
           )
         )

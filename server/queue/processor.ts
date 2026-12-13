@@ -36,6 +36,7 @@ import { convertAudio } from "../media/ffmpeg"
 import { probeMedia } from "../media/ffprobe"
 import { readAudioMetadata } from "../media/metadata"
 import { getMediaExecutables, runProcess } from "../media/process"
+import { getSetting } from "../services/settings"
 
 const outputFormats = new Set(["mp3", "m4a", "aac", "wav", "flac", "opus"])
 const maxSourceBytes = 2 * 1024 * 1024 * 1024
@@ -51,7 +52,7 @@ export async function executeJob(
     .from(downloadJobs)
     .where(eq(downloadJobs.id, jobId))
     .limit(1)
-  if (!job) return
+  if (!job || job.status !== "active") return
   const payload = safeJson(job.payload)
   const temp = readConfig().tempDirectory
   const sourcePath = path.join(temp, `${job.id}.source`)
@@ -132,10 +133,13 @@ export async function executeJob(
       }
       await updateJobProgress(job.id, { stage: "converting", progress: 65 })
       const sourceProbe = await probeMedia(sourcePath)
-      if (
-        job.outputFormat === "mp3" &&
-        sourceProbe.format.toLowerCase().includes("mp3")
-      )
+      const inputFormat = String(payload.sourceFormat ?? "").toLowerCase()
+      const probedFormat = sourceProbe.format.toLowerCase()
+      const canCopy =
+        inputFormat === job.outputFormat ||
+        probedFormat.includes(job.outputFormat) ||
+        (job.outputFormat === "m4a" && probedFormat.includes("mp4"))
+      if (canCopy)
         await rename(sourcePath, outputPath)
       else
         await convertAudio(sourcePath, outputPath, {
@@ -388,10 +392,15 @@ async function downloadWithYtDlp(
   basePath: string,
   signal: AbortSignal
 ) {
-  const config = readConfig()
   const url = await validatePublicUrl(sourceUrl)
-  const allowlisted = config.ytdlpAllowedDomains.some(
-    (domain) => url.hostname === domain || url.hostname.endsWith(`.${domain}`)
+  const allowedDomains = await getSetting(
+    "acquisitionDomains",
+    readConfig().ytdlpAllowedDomains
+  )
+  const allowlisted = allowedDomains.some(
+    (domain) =>
+      url.hostname === domain.toLowerCase() ||
+      url.hostname.endsWith(`.${domain.toLowerCase()}`)
   )
   if (!allowlisted)
     throw new ApiError(

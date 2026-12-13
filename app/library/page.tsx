@@ -91,7 +91,10 @@ export default function LibraryPage() {
     () =>
       (data.data?.items ?? [])
         .filter((track) => track.mediaFiles.some((file) => !file.isMissing))
-        .map(toPlayerTrack),
+          .flatMap((track) => {
+            const playable = toPlayerTrack(track)
+            return playable ? [playable] : []
+          }),
     [data.data]
   )
 

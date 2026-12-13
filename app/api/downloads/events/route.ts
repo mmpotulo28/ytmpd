@@ -19,9 +19,10 @@ export async function GET(request: Request) {
           }
           const rows = getDatabase()
             .native.prepare(
-              "SELECT id, job_id, event_type, message, details, created_at FROM job_events WHERE rowid > ? ORDER BY rowid LIMIT 250"
+              "SELECT rowid AS seq, id, job_id, event_type, message, details, created_at FROM job_events WHERE rowid > ? ORDER BY rowid LIMIT 250"
             )
             .all(cursor) as Array<{
+            seq: number
             id: string
             job_id: string
             event_type: string
@@ -30,7 +31,7 @@ export async function GET(request: Request) {
             created_at: number
           }>
           for (const row of rows) {
-            cursor += 1
+            cursor = row.seq
             controller.enqueue(
               encoder.encode(
                 `id: ${cursor}\nevent: job\ndata: ${JSON.stringify({ ...row, details: row.details ? JSON.parse(row.details) : null })}\n\n`

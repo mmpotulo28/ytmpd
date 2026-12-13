@@ -1,4 +1,5 @@
 import { createWriteStream } from "node:fs"
+import { randomUUID } from "node:crypto"
 import { pipeline } from "node:stream/promises"
 import { Readable, Transform } from "node:stream"
 import { mkdir, rm } from "node:fs/promises"
@@ -67,7 +68,7 @@ export async function POST(request: Request) {
     await mkdir(tempRoot, { recursive: true })
     const temporary = path.join(
       tempRoot,
-      `import-${crypto.randomUUID()}.upload`
+      `import-${randomUUID()}.upload`
     )
     let bytes = 0
     const limit = new Transform({

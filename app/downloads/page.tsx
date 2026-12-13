@@ -100,10 +100,19 @@ export default function DownloadsPage() {
 
   async function action(id: string, actionName: string, method = "POST") {
     try {
-      await apiMutation(`/api/downloads/${id}/${actionName}`, method)
-      toast.success(
-        actionName === "cancel" ? "Job cancelled" : `Job ${actionName}d`
-      )
+      const endpoint =
+        method === "DELETE"
+          ? `/api/downloads/${id}`
+          : `/api/downloads/${id}/${actionName}`
+      await apiMutation(endpoint, method)
+      const messages: Record<string, string> = {
+        cancel: "Job cancelled",
+        pause: "Job paused",
+        resume: "Job resumed",
+        retry: "Job queued for retry",
+        "": "Job removed from history",
+      }
+      toast.success(messages[actionName] ?? "Job updated")
       void client.invalidateQueries({ queryKey: ["downloads"] })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Action failed")
@@ -129,7 +138,7 @@ export default function DownloadsPage() {
     <div className="mx-auto max-w-[1500px] px-5 py-7 sm:px-8 sm:py-9">
       <PageHeader
         eyebrow="Processing queue"
-        title="Downloads"
+              title="Downloads"
         description="Manage authorized acquisition and audio processing jobs."
         actions={
           <>

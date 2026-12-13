@@ -1,5 +1,4 @@
-import { copyFile, mkdir, stat, access, writeFile, unlink } from "node:fs/promises"
-import { spawn } from "node:child_process"
+import { mkdir, stat, writeFile, unlink } from "node:fs/promises"
 import path from "node:path"
 import { loadEnvConfig } from "@next/env"
 import { initializeDatabase } from "../server/database"
@@ -16,9 +15,13 @@ async function ensureDirectory(location: string) {
   await unlink(probe)
 }
 
-async function checkTool(name: string, executable: string) {
+async function checkTool(
+  name: string,
+  executable: string,
+  args: string[] = ["-version"]
+) {
   try {
-    const result = await runProcess(executable, ["-version"], { timeoutMs: 5000 })
+    const result = await runProcess(executable, args, { timeoutMs: 5000 })
     return { name, available: true, version: (result.stdout || result.stderr).split(/\r?\n/)[0] }
   } catch (error) {
     return { name, available: false, message: error instanceof Error ? error.message : "Not available" }
@@ -50,7 +53,7 @@ async function doctor() {
   const [ffmpeg, ffprobe, ytdlp] = await Promise.all([
     checkTool("FFmpeg", executables.ffmpeg),
     checkTool("FFprobe", executables.ffprobe),
-    checkTool("yt-dlp", executables.ytdlp),
+    checkTool("yt-dlp", executables.ytdlp, ["--version"]),
   ])
   const rows = [
     ["Node.js", process.version, Number(process.versions.node.split(".")[0]) >= 22],
