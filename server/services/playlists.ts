@@ -233,7 +233,9 @@ export async function syncYouTubePlaylist(playlistId: string) {
     )
   )
   const now = new Date()
+  const complete = !analysis.playlist.nextPageToken
   let addedCount = 0
+  let removedCount = 0
   let matchedCount = 0
   db.transaction((tx) => {
     for (let index = 0; index < incoming.length; index++) {
@@ -302,15 +304,19 @@ export async function syncYouTubePlaylist(playlistId: string) {
         addedCount++
       }
     }
-    for (const old of existing) {
-      if (
-        old.providerPlaylistItemId &&
-        !incomingIds.has(old.providerPlaylistItemId)
-      )
-        tx.update(playlistTracks)
+    if (complete) {
+      for (const old of existing) {
+        if (
+          old.providerPlaylistItemId &&
+          !incomingIds.has(old.providerPlaylistItemId)
+        ) {
+          tx.update(playlistTracks)
           .set({ removedAt: now })
           .where(eq(playlistTracks.id, old.id))
           .run()
+          removedCount++
+        }
+      }
     }
     tx.update(playlists)
       .set({
@@ -328,20 +334,17 @@ export async function syncYouTubePlaylist(playlistId: string) {
         previousCount: existing.length,
         currentCount: incoming.length,
         addedCount,
-        removedCount: Math.max(
-          0,
-          existing.length - incoming.length + addedCount
-        ),
+        removedCount,
         matchedCount,
         failedCount: 0,
-        status: analysis.playlist.nextPageToken ? "partial" : "completed",
+        status: complete ? "completed" : "partial",
         createdAt: now,
       })
       .run()
   })
   return {
     addedCount,
-    removedCount: Math.max(0, existing.length - incoming.length + addedCount),
+    removedCount,
     matchedCount,
     currentCount: incoming.length,
     partial: Boolean(analysis.playlist.nextPageToken),

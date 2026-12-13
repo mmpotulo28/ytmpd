@@ -2,9 +2,18 @@ import "server-only"
 
 import { createHash } from "node:crypto"
 import { createReadStream } from "node:fs"
-import { mkdir, rename, stat, unlink } from "node:fs/promises"
+import {
+  mkdir,
+  link,
+  open,
+  stat,
+  unlink,
+  type FileHandle,
+} from "node:fs/promises"
 import path from "node:path"
+import { pipeline } from "node:stream/promises"
 import { eq } from "drizzle-orm"
+import { ApiError } from "../api"
 import { getDatabase } from "../database"
 import { storageRoots } from "../database/schema"
 import { readConfig } from "../config"
@@ -97,14 +106,47 @@ export async function checksumFile(filePath: string) {
 export async function atomicMove(source: string, destination: string) {
   await mkdir(path.dirname(destination), { recursive: true })
   try {
-    await rename(source, destination)
+    await link(source, destination)
+    await unlink(source).catch(() => undefined)
   } catch (error) {
-    // Cross-volume moves cannot be atomic; copy into a destination-side temp file first.
-    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error
-    const staged = `${destination}.partial-${process.pid}`
-    const { copyFile } = await import("node:fs/promises")
-    await copyFile(source, staged)
-    await rename(staged, destination)
-    await unlink(source)
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === "EEXIST")
+      throw new ApiError(
+        "FILE_EXISTS",
+        "An audio file already exists at the destination.",
+        409
+      )
+    if (
+      !["EXDEV", "EPERM", "EACCES", "ENOSYS", "EMLINK", "EOPNOTSUPP"].includes(
+        code ?? ""
+      )
+    )
+      throw error
+
+    let handle: FileHandle
+    try {
+      handle = await open(destination, "wx")
+    } catch (openError) {
+      if ((openError as NodeJS.ErrnoException).code === "EEXIST")
+        throw new ApiError(
+          "FILE_EXISTS",
+          "An audio file already exists at the destination.",
+          409
+        )
+      throw openError
+    }
+    try {
+      await pipeline(
+        createReadStream(source),
+        handle.createWriteStream({ autoClose: false })
+      )
+      await handle.sync()
+    } catch (copyError) {
+      await handle.close().catch(() => undefined)
+      await unlink(destination).catch(() => undefined)
+      throw copyError
+    }
+    await handle.close()
+    await unlink(source).catch(() => undefined)
   }
 }

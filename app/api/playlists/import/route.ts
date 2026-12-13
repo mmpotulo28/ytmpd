@@ -19,14 +19,23 @@ export async function POST(request: Request) {
     const result = await youtubeProvider.analyze(url)
     if (result.kind !== "playlist")
       throw new ApiError("INVALID_PLAYLIST", "The URL did not contain a playlist.", 422)
+    const playlist = await createPlaylistFromAnalysis(
+      name ?? result.playlist.title,
+      url,
+      result.playlist.tracks
+    )
+    if (!playlist)
+      throw new ApiError("INVALID_PLAYLIST", "Playlist import failed.", 500)
+    const partial = Boolean(result.playlist.nextPageToken)
     return apiSuccess(
-      await createPlaylistFromAnalysis(
-        name ?? result.playlist.title,
-        url,
-        result.playlist.tracks
-      ),
+      {
+        id: playlist.id,
+        name: playlist.name,
+        trackCount: playlist.tracks.length,
+        partial,
+      },
       201,
-      { partial: Boolean(result.playlist.nextPageToken) }
+      { partial }
     )
   })
 }

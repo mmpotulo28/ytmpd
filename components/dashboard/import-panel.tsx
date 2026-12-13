@@ -110,12 +110,21 @@ export function ImportPanel() {
     result: Extract<AnalysisResult, { kind: "playlist" }>
   ) {
     try {
-      const playlist = await apiMutation<{ id: string; name: string }>(
+      const playlist = await apiMutation<{
+        id: string
+        name: string
+        trackCount: number
+        partial: boolean
+      }>(
         "/api/playlists/import",
         "POST",
         { url: result.playlist.sourceUrl, name: result.playlist.title }
       )
-      toast.success(`Imported ${playlist.name}`)
+      toast.success(
+        playlist.partial
+          ? `Imported ${playlist.name} · first ${playlist.trackCount.toLocaleString()} tracks (2,500 item limit)`
+          : `Imported ${playlist.name}`
+      )
       window.location.href = `/playlists/${playlist.id}`
     } catch (error) {
       toast.error(

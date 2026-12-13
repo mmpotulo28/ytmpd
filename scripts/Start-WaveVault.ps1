@@ -39,6 +39,13 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed with exit code $LASTEXITCODE." }
   }
 
+  $MigrationJournal = Join-Path $ProjectRoot "server/database/migrations/meta/_journal.json"
+  if (-not (Test-Path -LiteralPath $MigrationJournal)) {
+    Write-Host "Generating the initial SQLite migration…"
+    & pnpm db:generate
+    if ($LASTEXITCODE -ne 0) { throw "Migration generation failed with exit code $LASTEXITCODE." }
+  }
+
   Write-Host "Checking local folders and database…"
   & pnpm setup
   if ($LASTEXITCODE -ne 0) { throw "WaveVault setup failed with exit code $LASTEXITCODE." }

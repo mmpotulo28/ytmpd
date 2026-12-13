@@ -47,7 +47,7 @@ Errors use `{ "success": false, "error": { "code": "...", "message": "...", "rec
 | --- | --- |
 | `GET /api/playlists` | List local and imported playlists. |
 | `POST /api/playlists` | Create a local playlist. |
-| `POST /api/playlists/import` | Analyze and import a supported remote playlist as metadata. |
+| `POST /api/playlists/import` | Analyze and import a supported remote playlist as metadata; returns its ID, name, track count, and whether the 2,500 item cap was reached. |
 | `GET`, `PATCH`, `DELETE /api/playlists/{id}` | Read, rename/update, or delete a playlist. |
 | `POST /api/playlists/{id}/tracks` | Add tracks to a local playlist. |
 | `DELETE /api/playlists/{id}/tracks/{itemId}` | Remove a playlist item. |

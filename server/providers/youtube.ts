@@ -215,15 +215,23 @@ export const youtubeProvider: MusicProvider = {
         "This playlist is unavailable or private.",
         404
       )
-    const items = await youtubeRequest<{
-      items?: YouTubePlaylistItem[]
-      nextPageToken?: string
-    }>("playlistItems", {
-      part: "snippet,contentDetails",
-      playlistId: playlistId!,
-      maxResults: "50",
-    })
-    const tracks = (items?.items ?? [])
+    const playlistItems: YouTubePlaylistItem[] = []
+    let nextPageToken: string | undefined
+    for (let page = 0; page < 50; page++) {
+      const result = await youtubeRequest<{
+        items?: YouTubePlaylistItem[]
+        nextPageToken?: string
+      }>("playlistItems", {
+        part: "snippet,contentDetails",
+        playlistId: playlistId!,
+        maxResults: "50",
+        ...(nextPageToken ? { pageToken: nextPageToken } : {}),
+      })
+      playlistItems.push(...(result?.items ?? []))
+      nextPageToken = result?.nextPageToken
+      if (!nextPageToken) break
+    }
+    const tracks = playlistItems
       .filter((item) => item.snippet?.resourceId?.videoId)
       .map((item) => ({
         provider: "youtube",
@@ -243,13 +251,13 @@ export const youtubeProvider: MusicProvider = {
       description: details.snippet?.description,
       artworkUrl: getThumbnail(details.snippet?.thumbnails),
       tracks,
-      nextPageToken: items?.nextPageToken,
+      nextPageToken,
     }
     return {
       kind: "playlist",
       playlist: mapped,
-      notice: items?.nextPageToken
-        ? "Showing the first 50 tracks. More pages can be loaded during sync."
+      notice: nextPageToken
+        ? `Showing the first ${tracks.length} tracks. The playlist has more than the 2,500 track analysis limit.`
         : undefined,
     }
   },

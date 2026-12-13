@@ -1,12 +1,15 @@
-import { mkdtemp, mkdir, rm } from "node:fs/promises"
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { validatePublicUrl } from "../../server/security/network"
+import { acquisitionSchema } from "../../server/services/acquisition"
+import { youtubeProvider } from "../../server/providers/youtube"
 import {
   ensureInsideRoot,
   renderFileTemplate,
   sanitizeFilename,
 } from "../../server/security/paths"
+import { atomicMove } from "../../server/services/storage"
 
 let root: string
 
@@ -47,6 +50,18 @@ describe("filesystem safety", () => {
       })
     ).toBe("AC_DC - Question_")
   })
+
+  it("does not overwrite an existing library file", async () => {
+    const source = path.join(root, "new-track.mp3")
+    const destination = path.join(root, "existing-track.mp3")
+    await writeFile(source, "new audio")
+    await writeFile(destination, "keep this audio")
+
+    await expect(atomicMove(source, destination)).rejects.toMatchObject({
+      code: "FILE_EXISTS",
+    })
+    await expect(readFile(destination, "utf8")).resolves.toBe("keep this audio")
+  })
 })
 
 describe("public URL validation", () => {
@@ -66,5 +81,25 @@ describe("public URL validation", () => {
     await expect(
       validatePublicUrl("https://name:password@example.com/track.mp3")
     ).rejects.toMatchObject({ code: "INVALID_URL" })
+  })
+})
+
+describe("source permissions and metadata discovery", () => {
+  it("requires an explicit rights confirmation on every acquisition job", () => {
+    const base = { sourceUrl: "https://example.com/audio.mp3" }
+    expect(
+      acquisitionSchema.safeParse({ ...base, rightsConfirmed: false }).success
+    ).toBe(false)
+    expect(
+      acquisitionSchema.parse({ ...base, rightsConfirmed: true }).provider
+    ).toBe("direct-audio")
+  })
+
+  it("recognizes YouTube URLs for metadata discovery only", () => {
+    expect(
+      youtubeProvider.canHandle("https://music.youtube.com/watch?v=abcdefghijk")
+    ).toBe(true)
+    expect(youtubeProvider.canHandle("https://youtu.be/abcdefghijk")).toBe(true)
+    expect(youtubeProvider.canHandle("https://youtube.com.attacker.example/watch?v=abcdefghijk")).toBe(false)
   })
 })

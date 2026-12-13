@@ -91,7 +91,7 @@ export function PlaylistDetail({ initial }: { initial: Playlist }) {
         partial: boolean
       }>(`/api/playlists/${playlist.id}/sync`, "POST")
       toast.success(
-        `Sync complete · ${result.addedCount} added · ${result.removedCount} removed${result.partial ? " · first page only" : ""}`
+        `Sync complete · ${result.addedCount} added · ${result.removedCount} removed${result.partial ? " · first 2,500 items only; no tracks were removed" : ""}`
       )
       await client.invalidateQueries({ queryKey: ["playlist", playlist.id] })
       await client.invalidateQueries({ queryKey: ["playlists"] })

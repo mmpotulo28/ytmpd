@@ -2,7 +2,7 @@ import path from "node:path"
 import { stat } from "node:fs/promises"
 import { z } from "zod"
 import { eq } from "drizzle-orm"
-import { apiRoute, apiSuccess, readJson } from "@/server/api"
+import { ApiError, apiRoute, apiSuccess, readJson } from "@/server/api"
 import { getDatabase } from "@/server/database"
 import { mediaFiles, storageRoots } from "@/server/database/schema"
 import { ensureInsideRoot } from "@/server/security/paths"
@@ -28,11 +28,12 @@ export async function POST(
       .where(eq(mediaFiles.id, mediaFileId))
       .limit(1)
     if (!row || row.media.trackId !== id)
-      throw new Error("Media record was not found.")
+      throw new ApiError("FILE_NOT_FOUND", "Media record was not found.", 404)
     const fullPath = await ensureInsideRoot(row.root.path, relativePath)
     const probe = await probeMedia(fullPath)
     const file = await stat(fullPath)
-    if (!file.isFile()) throw new Error("Selected path is not a file.")
+    if (!file.isFile())
+      throw new ApiError("INVALID_MEDIA", "Selected path is not a file.", 422)
     await db
       .update(mediaFiles)
       .set({

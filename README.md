@@ -30,11 +30,12 @@ From the WaveVault folder:
 ```powershell
 pnpm install
 Copy-Item .env.example .env.local
+pnpm db:generate
 pnpm setup
 pnpm dev
 ```
 
-Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The server binds only to the loopback address. `pnpm setup` creates configured folders and applies the SQLite migrations. The database and media are stored under `./data` by default.
+Open [http://127.0.0.1:3000](http://127.0.0.1:3000). The server binds only to the loopback address. `pnpm db:generate` creates the initial migration from the checked-in Drizzle schema on first setup; `pnpm setup` creates configured folders and applies migrations. The Windows launcher runs migration generation automatically if the journal is missing. The database and media are stored under `./data` by default.
 
 On Windows, `Start-WaveVault.bat` starts the app in the current terminal. For a persistent PowerShell window, run `scripts/Start-WaveVault.ps1`. Both launchers check Node, pnpm, install dependencies when needed, and initialize the local database.
 

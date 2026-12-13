@@ -1,6 +1,6 @@
 import "server-only"
 
-import { and, asc, desc, eq, like, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, like, or, sql } from "drizzle-orm"
 import { getDatabase, createId } from "../database"
 import {
   downloadJobs,
@@ -247,21 +247,35 @@ export async function getLibrary(
         : tracks.title
   const orderBy = options.direction === "desc" ? desc(order) : asc(order)
   const results = await db
-    .select({ track: tracks, media: mediaFiles })
+    .select()
     .from(tracks)
-    .leftJoin(mediaFiles, eq(mediaFiles.trackId, tracks.id))
     .where(clauses.length ? and(...clauses) : undefined)
     .orderBy(orderBy)
     .limit(limit)
     .offset(offset)
+  const files = results.length
+    ? await db
+        .select()
+        .from(mediaFiles)
+        .where(inArray(
+          mediaFiles.trackId,
+          results.map((track) => track.id)
+        ))
+    : []
+  const filesByTrack = new Map<string, typeof files>()
+  for (const file of files) {
+    const trackFiles = filesByTrack.get(file.trackId) ?? []
+    trackFiles.push(file)
+    filesByTrack.set(file.trackId, trackFiles)
+  }
   const [{ count = 0 } = {}] = await db
     .select({ count: sql<number>`count(*)` })
     .from(tracks)
     .where(clauses.length ? and(...clauses) : undefined)
   return {
-    items: results.map(({ track, media }) => ({
+    items: results.map((track) => ({
       ...track,
-      mediaFiles: media ? [media] : [],
+      mediaFiles: filesByTrack.get(track.id) ?? [],
     })),
     total: count,
     limit,

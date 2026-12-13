@@ -6,7 +6,13 @@ export const dynamic = "force-dynamic"
 
 export async function GET(request: Request) {
   return apiRoute(request, false, () => {
-    let cursor = Number(new URL(request.url).searchParams.get("after") ?? 0)
+    const after =
+      request.headers.get("last-event-id") ??
+      new URL(request.url).searchParams.get("after") ??
+      "0"
+    const parsedCursor = Number(after)
+    let cursor =
+      Number.isSafeInteger(parsedCursor) && parsedCursor >= 0 ? parsedCursor : 0
     let timer: NodeJS.Timeout | undefined
     const body = new ReadableStream<Uint8Array>({
       start(controller) {
