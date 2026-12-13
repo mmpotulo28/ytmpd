@@ -1,11 +1,12 @@
 import "server-only"
 
-import { and, asc, desc, eq, isNull, like, or, sql } from "drizzle-orm"
+import { and, asc, desc, eq, like, or, sql } from "drizzle-orm"
 import { getDatabase, createId } from "../database"
 import { downloadJobs, mediaFiles, playbackHistory, playlistTracks, trackSources, tracks } from "../database/schema"
 import { checksumFile } from "./storage"
 import { probeMedia } from "../media/ffprobe"
 import { readAudioMetadata } from "../media/metadata"
+import { storeArtwork } from "../media/artwork"
 import { ApiError } from "../api"
 
 export type TrackInput = { title: string; artist?: string; album?: string; albumArtist?: string; genre?: string; releaseYear?: number; duration?: number; artworkId?: string; bpm?: number; musicalKey?: string }
@@ -25,16 +26,22 @@ export async function attachMediaFile(trackId: string, rootId: string, rootPath:
   const file = await import("node:fs/promises").then(({ stat }) => stat(filePath))
   const probed = await probeMedia(filePath)
   const embedded = await readAudioMetadata(filePath).catch(() => ({}))
+  const artworkId = embedded.artworkData && embedded.artworkMimeType ? await storeArtwork(embedded.artworkData, embedded.artworkMimeType).catch(() => undefined) : undefined
   const now = new Date()
   const mediaFileId = createId()
   await db.insert(mediaFiles).values({ id: mediaFileId, trackId, storageRootId: rootId, relativePath, fileName, fileSize: file.size, format: fileName.split(".").pop()?.toLowerCase() ?? "unknown", codec: probed.codec, bitrate: probed.bitrate ? Math.round(probed.bitrate / 1000) : embedded.bitrate ?? null, sampleRate: probed.sampleRate ?? null, channels: probed.channels ?? null, checksum: await checksumFile(filePath), createdAt: now, updatedAt: now })
   if (!embedded.title) return { mediaFileId, duplicate: false, trackId }
-  await db.update(tracks).set({ title: embedded.title, artist: embedded.artist ?? "Unknown Artist", album: embedded.album ?? null, albumArtist: embedded.albumArtist ?? null, genre: embedded.genre ?? null, releaseYear: embedded.releaseYear ?? null, duration: probed.duration || embedded.duration ?? null, updatedAt: now }).where(eq(tracks.id, trackId))
+  await db.update(tracks).set({ title: embedded.title, artist: embedded.artist ?? "Unknown Artist", album: embedded.album ?? null, albumArtist: embedded.albumArtist ?? null, genre: embedded.genre ?? null, releaseYear: embedded.releaseYear ?? null, duration: probed.duration || embedded.duration || null, artworkId: artworkId ?? null, updatedAt: now }).where(eq(tracks.id, trackId))
   return { mediaFileId, duplicate: false, trackId }
 }
 
 export async function importMediaFile(filePath: string, rootId: string, rootPath: string, relativePath: string, fileName: string, source = "local") {
   const { db } = getDatabase()
+  const checksum = await checksumFile(filePath)
+  const [exact] = await db.select({ id: mediaFiles.id, trackId: mediaFiles.trackId }).from(mediaFiles).where(eq(mediaFiles.checksum, checksum)).limit(1)
+  if (exact) {
+    return { trackId: exact.trackId, mediaFileId: exact.id, duplicate: true, possibleDuplicate: false }
+  }
   const metadata = await readAudioMetadata(filePath).catch(() => ({}))
   const probe = await probeMedia(filePath)
   const title = metadata.title || fileName.replace(/\.[^.]+$/, "")
@@ -118,5 +125,30 @@ export async function recordPlayback(trackId: string, playedDuration: number) {
   const now = new Date()
   await db.insert(playbackHistory).values({ id: createId(), trackId, playedAt: now, playedDuration })
   await db.update(tracks).set({ playCount: sql`${tracks.playCount} + 1`, lastPlayedAt: now, updatedAt: now }).where(eq(tracks.id, trackId))
+}
+
+export async function findDuplicateCandidates() {
+  const { db } = getDatabase()
+  const rows = await db.select({ track: tracks, file: mediaFiles }).from(tracks).leftJoin(mediaFiles, eq(mediaFiles.trackId, tracks.id)).orderBy(asc(tracks.artist), asc(tracks.title)).limit(5000)
+  const results: Array<{ left: typeof rows[number]["track"]; right: typeof rows[number]["track"]; confidence: "exact" | "possible" }> = []
+  const seenChecksums = new Map<string, typeof rows[number]>()
+  const titleGroups = new Map<string, typeof rows>()
+  for (const row of rows) {
+    if (row.file?.checksum) {
+      const previous = seenChecksums.get(row.file.checksum)
+      if (previous) results.push({ left: previous.track, right: row.track, confidence: "exact" })
+      else seenChecksums.set(row.file.checksum, row)
+    }
+    const key = `${normalize(row.track.artist)}\u0000${normalize(row.track.title)}`
+    const group = titleGroups.get(key) ?? []
+    for (const previous of group) {
+      const durationMatch = !previous.track.duration || !row.track.duration || Math.abs(previous.track.duration - row.track.duration) <= 3
+      if (durationMatch && previous.file?.checksum !== row.file?.checksum) results.push({ left: previous.track, right: row.track, confidence: "possible" })
+      if (results.length >= 200) return results
+    }
+    group.push(row)
+    titleGroups.set(key, group)
+  }
+  return results
 }
 

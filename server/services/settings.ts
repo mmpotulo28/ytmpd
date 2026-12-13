@@ -1,9 +1,12 @@
 import "server-only"
 
 import { eq } from "drizzle-orm"
+import { mkdir, realpath } from "node:fs/promises"
+import path from "node:path"
 import { z } from "zod"
 import { getDatabase } from "../database"
-import { settings } from "../database/schema"
+import { settings, storageRoots } from "../database/schema"
+import { createId } from "../database"
 import { ApiError } from "../api"
 
 const allowedFormats = ["mp3", "m4a", "aac", "wav", "flac", "opus"] as const
@@ -31,9 +34,20 @@ export async function updateSettings(input: unknown) {
   if (!parsed.success) throw new ApiError("INVALID_SETTINGS", "One or more settings are invalid.", 400)
   const { db } = getDatabase()
   const now = new Date()
-  await db.transaction(async (tx) => {
-    for (const [key, value] of Object.entries(parsed.data)) await tx.insert(settings).values({ key, value: JSON.stringify(value), updatedAt: now }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(value), updatedAt: now } })
-  })
+  const values = { ...parsed.data }
+  if (values.musicDirectory) {
+    const resolved = path.resolve(values.musicDirectory)
+    const publicPath = path.resolve(process.cwd(), "public")
+    if (resolved === publicPath || resolved.startsWith(publicPath + path.sep)) throw new ApiError("UNSAFE_PATH", "The music directory cannot be inside public assets.", 400)
+    await mkdir(resolved, { recursive: true })
+    const canonical = await realpath(resolved)
+    const [existingRoot] = await db.select().from(storageRoots).where(eq(storageRoots.path, canonical)).limit(1)
+    await db.update(storageRoots).set({ isDefault: false }).where(eq(storageRoots.isDefault, true))
+    if (existingRoot) await db.update(storageRoots).set({ isDefault: true }).where(eq(storageRoots.id, existingRoot.id))
+    else await db.insert(storageRoots).values({ id: createId(), name: "Music Library", path: canonical, type: "music", isDefault: true, createdAt: now })
+    values.musicDirectory = canonical
+  }
+  for (const [key, value] of Object.entries(values)) await db.insert(settings).values({ key, value: JSON.stringify(value), updatedAt: now }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(value), updatedAt: now } })
   return getSettings()
 }
 

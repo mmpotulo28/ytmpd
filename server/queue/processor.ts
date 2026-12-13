@@ -31,6 +31,7 @@ export async function executeJob(jobId: string, workerId: string, signal: AbortS
   const temp = readConfig().tempDirectory
   const sourcePath = path.join(temp, `${job.id}.source`)
   const outputPath = path.join(temp, `${job.id}.partial.${job.outputFormat}`)
+  let temporaryInputToCleanup: string | undefined
 
   try {
     if (!outputFormats.has(job.outputFormat)) throw new ApiError("INVALID_FORMAT", "The requested audio format is not supported.")
@@ -40,14 +41,21 @@ export async function executeJob(jobId: string, workerId: string, signal: AbortS
     let sourceInfo = payload.source as Record<string, unknown> | undefined
     if (job.operation === "convert") {
       const mediaId = String(payload.mediaFileId ?? "")
-      const [media] = await db.select({ media: mediaFiles, root: storageRoots }).from(mediaFiles).innerJoin(storageRoots, eq(mediaFiles.storageRootId, storageRoots.id)).where(eq(mediaFiles.id, mediaId)).limit(1)
-      if (!media) throw new ApiError("FILE_NOT_FOUND", "The source audio file is no longer in the library.", 404)
-      sourcePathFromMedia(media.root.path, media.media.relativePath)
-      const originalPath = await ensureInsideRoot(media.root.path, media.media.relativePath)
+      let originalPath: string
+      if (mediaId) {
+        const [media] = await db.select({ media: mediaFiles, root: storageRoots }).from(mediaFiles).innerJoin(storageRoots, eq(mediaFiles.storageRootId, storageRoots.id)).where(eq(mediaFiles.id, mediaId)).limit(1)
+        if (!media) throw new ApiError("FILE_NOT_FOUND", "The source audio file is no longer in the library.", 404)
+        originalPath = await ensureInsideRoot(media.root.path, media.media.relativePath)
+        trackId = media.media.trackId
+        sourceInfo = { sourcePath: originalPath, title: payload.title ?? media.media.fileName.replace(/\.[^.]+$/, "") }
+      } else {
+        const relativePath = String(payload.tempSourcePath ?? "")
+        originalPath = await ensureInsideRoot(temp, relativePath)
+        temporaryInputToCleanup = originalPath
+        sourceInfo = { sourcePath: originalPath, title: payload.title }
+      }
       await updateJobProgress(job.id, { stage: "converting", progress: 10 })
-      await convertAudio(originalPath, outputPath, { format: job.outputFormat as "mp3" | "m4a" | "aac" | "wav" | "flac" | "opus", bitrate: job.outputQuality, signal })
-      trackId = media.media.trackId
-      sourceInfo = { sourcePath: originalPath, title: payload.title ?? media.media.fileName.replace(/\.[^.]+$/, "") }
+      await convertAudio(originalPath, outputPath, { format: job.outputFormat as "mp3" | "m4a" | "aac" | "wav" | "flac" | "opus", bitrate: job.outputQuality, signal, metadata: { title: String(payload.title ?? sourceInfo?.title ?? ""), artist: String(payload.artist ?? ""), album: String(payload.album ?? "") } })
     } else {
       const sourceUrl = String(payload.sourceUrl ?? "")
       if (payload.rightsConfirmed !== true) throw new ApiError("DOWNLOAD_NOT_PERMITTED", "Confirm that you have permission to acquire this media before adding it to the queue.", 403)
@@ -78,7 +86,8 @@ export async function executeJob(jobId: string, workerId: string, signal: AbortS
       return
     }
 
-    const root = await getDefaultStorageRoot()
+    const destination = job.destinationRootId ? await db.select().from(storageRoots).where(eq(storageRoots.id, job.destinationRootId)).limit(1) : []
+    const root = destination[0] ?? await getDefaultStorageRoot()
     const output = await createOutputPath(root.path, job.outputTemplate, { artist, title, album: embedded.album ?? undefined, year: embedded.releaseYear }, job.outputFormat)
     await updateJobProgress(job.id, { stage: "organizing", progress: 88 })
     await atomicMove(outputPath, output.filePath)
@@ -103,6 +112,9 @@ export async function executeJob(jobId: string, workerId: string, signal: AbortS
       await appendJobEvent(job.id, "failed", failure.message, { code: failure.code })
     }
   } finally {
+    if (temporaryInputToCleanup) await rm(temporaryInputToCleanup, { force: true }).catch(() => undefined)
+    await rm(sourcePath, { force: true }).catch(() => undefined)
+    await rm(outputPath, { force: true }).catch(() => undefined)
     await db.update(downloadJobs).set({ workerId: null, leaseExpiresAt: null }).where(and(eq(downloadJobs.id, job.id), eq(downloadJobs.workerId, workerId)))
   }
 }
@@ -151,6 +163,3 @@ async function linkToPlaylist(playlistId: string, trackId: string) {
   await db.insert((await import("../database/schema")).playlistTracks).values({ id: createId(), playlistId, trackId, position: maxPosition + 1, addedAt: new Date() })
 }
 
-function sourcePathFromMedia(rootPath: string, relativePath: string) {
-  return path.resolve(rootPath, relativePath)
-}

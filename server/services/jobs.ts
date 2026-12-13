@@ -17,6 +17,7 @@ export type NewJob = {
   outputFormat: string
   outputQuality: number
   destinationRootId?: string
+  outputTemplate?: string
   maximumRetries?: number
   priority?: number
 }
@@ -40,6 +41,7 @@ export async function enqueueJob(input: NewJob) {
     outputFormat: input.outputFormat,
     outputQuality: input.outputQuality,
     destinationRootId: input.destinationRootId ?? null,
+    outputTemplate: input.outputTemplate ?? "{artist} - {title}",
     maximumRetries: input.maximumRetries ?? 3,
     createdAt: now,
     updatedAt: now,
