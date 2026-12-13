@@ -5,3 +5,4 @@ allowBuilds:
   unrs-resolver: true
   msw: false
   better-sqlite3: false
+  esbuild: true
