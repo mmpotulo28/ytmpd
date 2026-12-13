@@ -10,6 +10,7 @@ export type ProviderCapabilities = {
 export type TrackMetadata = {
   provider: string
   providerTrackId?: string
+  providerPlaylistItemId?: string
   sourceUrl: string
   title: string
   artist: string

@@ -152,3 +152,13 @@ export async function findDuplicateCandidates() {
   return results
 }
 
+export async function getArtistSummaries() {
+  const { db } = getDatabase()
+  return db.select({ name: tracks.artist, trackCount: sql<number>`count(*)`, duration: sql<number>`coalesce(sum(${tracks.duration}), 0)` }).from(tracks).groupBy(tracks.artist).orderBy(asc(tracks.artist)).limit(2000)
+}
+
+export async function getAlbumSummaries() {
+  const { db } = getDatabase()
+  return db.select({ name: tracks.album, artist: tracks.albumArtist, trackArtist: tracks.artist, trackCount: sql<number>`count(*)`, duration: sql<number>`coalesce(sum(${tracks.duration}), 0)` }).from(tracks).where(sql`${tracks.album} IS NOT NULL AND ${tracks.album} <> ''`).groupBy(tracks.album, tracks.albumArtist, tracks.artist).orderBy(asc(tracks.album)).limit(2000)
+}
+

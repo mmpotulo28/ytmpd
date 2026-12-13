@@ -28,8 +28,8 @@ export function startQueueRunner() {
   const workerId = `${process.pid}:${randomUUID()}`
   const native = getDatabase().native
   const config = (process.env as Record<string, string | undefined>)
-  const downloadConcurrency = Math.max(1, Math.min(8, Number(config.MAX_CONCURRENT_DOWNLOADS ?? 3)))
-  const convertConcurrency = Math.max(1, Math.min(4, Number(config.MAX_CONCURRENT_CONVERSIONS ?? 1)))
+  const downloadConcurrency = readConcurrency("maxConcurrentDownloads", Number(config.MAX_CONCURRENT_DOWNLOADS ?? 3))
+  const convertConcurrency = readConcurrency("maxConcurrentConversions", Number(config.MAX_CONCURRENT_CONVERSIONS ?? 1))
   const state: QueueState = {
     workerId,
     downloadQueue: new PQueue({ concurrency: downloadConcurrency }),
@@ -45,6 +45,20 @@ export function startQueueRunner() {
   process.once("SIGINT", () => stopQueueRunner())
   process.once("SIGTERM", () => stopQueueRunner())
   return state
+}
+
+function readConcurrency(key: string, fallback: number) {
+  const row = getDatabase().native.prepare("SELECT value FROM settings WHERE key = ?").get(key) as { value: string } | undefined
+  const value = row ? Number(JSON.parse(row.value)) : fallback
+  return Math.max(1, Math.min(key === "maxConcurrentDownloads" ? 8 : 4, Number.isFinite(value) ? value : fallback))
+}
+
+export function refreshQueueConcurrency() {
+  const state = globalThis.__wavevaultQueue
+  if (!state) return
+  state.downloadQueue.concurrency = readConcurrency("maxConcurrentDownloads", 3)
+  state.convertQueue.concurrency = readConcurrency("maxConcurrentConversions", 1)
+  void pump(state)
 }
 
 export function stopQueueRunner() {

@@ -91,6 +91,7 @@ export const youtubeProvider: MusicProvider = {
     const tracks = (items?.items ?? []).filter((item) => item.snippet?.resourceId?.videoId).map((item) => ({
       provider: "youtube",
       providerTrackId: item.snippet!.resourceId!.videoId!,
+      providerPlaylistItemId: item.id,
       sourceUrl: `https://www.youtube.com/watch?v=${item.snippet!.resourceId!.videoId}`,
       title: item.snippet?.title ?? "Unknown title",
       artist: item.snippet?.videoOwnerChannelTitle ?? "Unknown artist",

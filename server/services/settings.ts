@@ -48,6 +48,8 @@ export async function updateSettings(input: unknown) {
     values.musicDirectory = canonical
   }
   for (const [key, value] of Object.entries(values)) await db.insert(settings).values({ key, value: JSON.stringify(value), updatedAt: now }).onConflictDoUpdate({ target: settings.key, set: { value: JSON.stringify(value), updatedAt: now } })
+  const { refreshQueueConcurrency } = await import("../queue/runner")
+  refreshQueueConcurrency()
   return getSettings()
 }
 

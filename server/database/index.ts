@@ -48,6 +48,7 @@ export async function initializeDatabase(): Promise<WaveVaultDatabase> {
     defaultAudioBitrate: config.DEFAULT_AUDIO_BITRATE,
     maxConcurrentDownloads: config.MAX_CONCURRENT_DOWNLOADS,
     maxConcurrentConversions: config.MAX_CONCURRENT_CONVERSIONS,
+    maxConcurrentConversions: config.MAX_CONCURRENT_CONVERSIONS,
     maxRetries: config.MAX_RETRIES,
     musicDirectory: config.musicDirectory,
     tempDirectory: config.tempDirectory,
