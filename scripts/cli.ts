@@ -1,11 +1,13 @@
 import { copyFile, mkdir, stat, access, writeFile, unlink } from "node:fs/promises"
 import { spawn } from "node:child_process"
 import path from "node:path"
+import { loadEnvConfig } from "@next/env"
 import { initializeDatabase } from "../server/database"
 import { readConfig } from "../server/config"
 import { runProcess, getMediaExecutables } from "../server/media/process"
 
 const command = process.argv[2] ?? "help"
+loadEnvConfig(process.cwd())
 
 async function ensureDirectory(location: string) {
   await mkdir(location, { recursive: true })

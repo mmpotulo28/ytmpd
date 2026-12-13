@@ -39,6 +39,23 @@ export async function ensureInsideRoot(
       400
     )
   }
+  try {
+    const canonicalTarget = await realpath(resolved)
+    const targetRelative = path.relative(root, canonicalTarget)
+    if (
+      targetRelative === ".." ||
+      targetRelative.startsWith(`..${path.sep}`) ||
+      path.isAbsolute(targetRelative)
+    ) {
+      throw new ApiError(
+        "UNSAFE_PATH",
+        "The requested file resolves through a link outside the selected storage root.",
+        400
+      )
+    }
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error
+  }
   return resolved
 }
 

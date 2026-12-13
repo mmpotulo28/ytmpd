@@ -16,28 +16,34 @@ import type { TrackMetadata } from "../providers/types"
 
 export async function listPlaylists(query?: string) {
   const { db } = getDatabase()
-  const rows = await db
-    .select({
-      playlist: playlists,
-      trackCount: sql<number>`count(distinct ${playlistTracks.id})`,
-      availableCount: sql<number>`count(distinct case when ${mediaFiles.id} is not null then ${playlistTracks.id} end)`,
-      duration: sql<number>`coalesce(sum(distinct ${tracks.duration}), 0)`,
-    })
-    .from(playlists)
-    .leftJoin(
-      playlistTracks,
-      and(
-        eq(playlistTracks.playlistId, playlists.id),
-        isNull(playlistTracks.removedAt)
-      )
-    )
-    .leftJoin(tracks, eq(tracks.id, playlistTracks.trackId))
-    .leftJoin(mediaFiles, eq(mediaFiles.trackId, tracks.id))
-    .groupBy(playlists.id)
-    .orderBy(desc(playlists.updatedAt))
+  const rows = await db.select().from(playlists).orderBy(desc(playlists.updatedAt))
   const needle = query?.trim().toLowerCase()
-  return rows.filter(
-    ({ playlist }) => !needle || playlist.name.toLowerCase().includes(needle)
+  const filtered = rows.filter(
+    (playlist) => !needle || playlist.name.toLowerCase().includes(needle)
+  )
+  return Promise.all(
+    filtered.map(async (playlist) => {
+      const [summary] = await db
+        .select({
+          trackCount: sql<number>`count(${playlistTracks.id})`,
+          availableCount: sql<number>`coalesce(sum(case when exists (select 1 from media_files mf where mf.track_id = ${playlistTracks.trackId} and mf.is_missing = 0) then 1 else 0 end), 0)`,
+          duration: sql<number>`coalesce(sum(${tracks.duration}), 0)`,
+        })
+        .from(playlistTracks)
+        .leftJoin(tracks, eq(tracks.id, playlistTracks.trackId))
+        .where(
+          and(
+            eq(playlistTracks.playlistId, playlist.id),
+            isNull(playlistTracks.removedAt)
+          )
+        )
+      return {
+        ...playlist,
+        trackCount: summary?.trackCount ?? 0,
+        availableCount: summary?.availableCount ?? 0,
+        duration: summary?.duration ?? 0,
+      }
+    })
   )
 }
 

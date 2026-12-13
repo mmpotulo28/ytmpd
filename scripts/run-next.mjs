@@ -1,5 +1,8 @@
 import { spawn } from "node:child_process"
 import path from "node:path"
+import { loadEnvConfig } from "@next/env"
+
+loadEnvConfig(process.cwd())
 
 const mode = process.argv[2]
 if (!new Set(["dev", "start"]).has(mode)) {
