@@ -50,9 +50,15 @@ export async function executeJob(
   const [job] = await db
     .select()
     .from(downloadJobs)
-    .where(eq(downloadJobs.id, jobId))
+    .where(
+      and(
+        eq(downloadJobs.id, jobId),
+        eq(downloadJobs.workerId, workerId),
+        eq(downloadJobs.status, "active")
+      )
+    )
     .limit(1)
-  if (!job || job.status !== "active") return
+  if (!job) return
   const payload = safeJson(job.payload)
   const temp = readConfig().tempDirectory
   const sourcePath = path.join(temp, `${job.id}.source`)
@@ -65,7 +71,7 @@ export async function executeJob(
         "INVALID_FORMAT",
         "The requested audio format is not supported."
       )
-    await updateJobProgress(job.id, {
+    await reportProgress(job.id, workerId, {
       stage: job.operation === "convert" ? "preparing" : "connecting",
       progress: 2,
     })
@@ -106,7 +112,10 @@ export async function executeJob(
         temporaryInputToCleanup = originalPath
         sourceInfo = { sourcePath: originalPath, title: payload.title }
       }
-      await updateJobProgress(job.id, { stage: "converting", progress: 10 })
+      await reportProgress(job.id, workerId, {
+        stage: "converting",
+        progress: 10,
+      })
       await convertAudio(originalPath, outputPath, {
         format: job.outputFormat as
           "mp3" | "m4a" | "aac" | "wav" | "flac" | "opus",
@@ -127,11 +136,24 @@ export async function executeJob(
           403
         )
       if (payload.provider === "yt-dlp") {
+        await reportProgress(job.id, workerId, {
+          stage: "downloading",
+          progress: 5,
+        })
         await downloadWithYtDlp(sourceUrl, sourcePath, signal)
       } else {
-        await downloadDirectAudio(sourceUrl, sourcePath, job.id, signal)
+        await downloadDirect(
+          sourceUrl,
+          sourcePath,
+          signal,
+          job.id,
+          workerId
+        )
       }
-      await updateJobProgress(job.id, { stage: "converting", progress: 65 })
+      await reportProgress(job.id, workerId, {
+        stage: "converting",
+        progress: 65,
+      })
       const sourceProbe = await probeMedia(sourcePath)
       const inputFormat = String(payload.sourceFormat ?? "").toLowerCase()
       const probedFormat = sourceProbe.format.toLowerCase()
@@ -190,9 +212,15 @@ export async function executeJob(
       .limit(1)
     if (duplicate) {
       await rm(outputPath, { force: true })
+      const completed = await updateJobStatus(
+        job.id,
+        "completed",
+        "duplicate reused",
+        workerId
+      )
+      if (!completed) return
       if (job.playlistId)
         await linkToPlaylist(job.playlistId, duplicate.trackId)
-      await updateJobStatus(job.id, "completed", "duplicate reused")
       return
     }
 
@@ -215,7 +243,10 @@ export async function executeJob(
       },
       job.outputFormat
     )
-    await updateJobProgress(job.id, { stage: "organizing", progress: 88 })
+    await reportProgress(job.id, workerId, {
+      stage: "organizing",
+      progress: 88,
+    })
     await atomicMove(outputPath, output.filePath)
     const attached = await attachMediaFile(
       trackId,
@@ -235,24 +266,37 @@ export async function executeJob(
         })
         .where(eq(trackSources.id, job.sourceId))
     if (job.playlistId) await linkToPlaylist(job.playlistId, attached.trackId)
-    await updateJobProgress(job.id, {
+    await reportProgress(job.id, workerId, {
       stage: "verified",
       progress: 100,
       downloadedBytes: (await stat(output.filePath)).size,
     })
-    await updateJobStatus(job.id, "completed", "Completed and verified")
+    const completed = await updateJobStatus(
+      job.id,
+      "completed",
+      "Completed and verified",
+      workerId
+    )
+    if (!completed)
+      throw new ApiError(
+        "JOB_LEASE_LOST",
+        "The worker no longer owns this job.",
+        409
+      )
   } catch (error) {
     await rm(sourcePath, { force: true }).catch(() => undefined)
     await rm(outputPath, { force: true }).catch(() => undefined)
     const latest = await db
-      .select({ status: downloadJobs.status })
+      .select({ status: downloadJobs.status, workerId: downloadJobs.workerId })
       .from(downloadJobs)
       .where(eq(downloadJobs.id, job.id))
       .limit(1)
     if (
       signal.aborted ||
       latest[0]?.status === "paused" ||
-      latest[0]?.status === "cancelled"
+      latest[0]?.status === "cancelled" ||
+      latest[0]?.status !== "active" ||
+      latest[0]?.workerId !== workerId
     )
       return
     const failure =
@@ -264,11 +308,16 @@ export async function executeJob(
       const retryAt = new Date(
         Date.now() + Math.min(60_000, 1000 * 2 ** retryCount)
       )
-      await db
+      const rows = await db
         .update(downloadJobs)
         .set({
           status: "queued",
           stage: "retry scheduled",
+          progress: 0,
+          downloadedBytes: 0,
+          totalBytes: null,
+          speed: null,
+          eta: null,
           retryCount,
           nextRetryAt: retryAt,
           workerId: null,
@@ -277,13 +326,21 @@ export async function executeJob(
           errorMessage: failure.message,
           updatedAt: new Date(),
         })
-        .where(eq(downloadJobs.id, job.id))
+        .where(
+          and(
+            eq(downloadJobs.id, job.id),
+            eq(downloadJobs.status, "active"),
+            eq(downloadJobs.workerId, workerId)
+          )
+        )
+        .returning({ id: downloadJobs.id })
+      if (!rows.length) return
       await appendJobEvent(job.id, "retry", `Retry ${retryCount} scheduled.`, {
         code: failure.code,
         retryAt: retryAt.toISOString(),
       })
     } else {
-      await db
+      const rows = await db
         .update(downloadJobs)
         .set({
           status: "failed",
@@ -296,7 +353,15 @@ export async function executeJob(
           leaseExpiresAt: null,
           updatedAt: new Date(),
         })
-        .where(eq(downloadJobs.id, job.id))
+        .where(
+          and(
+            eq(downloadJobs.id, job.id),
+            eq(downloadJobs.status, "active"),
+            eq(downloadJobs.workerId, workerId)
+          )
+        )
+        .returning({ id: downloadJobs.id })
+      if (!rows.length) return
       await appendJobEvent(job.id, "failed", failure.message, {
         code: failure.code,
       })
@@ -319,7 +384,8 @@ async function downloadDirect(
   sourceUrl: string,
   filePath: string,
   signal: AbortSignal,
-  jobId: string
+  jobId: string,
+  workerId: string
 ) {
   const url = await validatePublicUrl(sourceUrl)
   const response = await fetchPublic(url, {
@@ -353,13 +419,15 @@ async function downloadDirect(
       "The source file exceeds the 2 GB limit.",
       413
     )
-  await updateJobProgress(jobId, {
+  await reportProgress(jobId, workerId, {
     stage: "downloading",
     progress: 5,
     totalBytes: total,
   })
   let bytes = 0
   let lastUpdate = Date.now()
+  let lastBytes = 0
+  let progressUpdate = Promise.resolve()
   const source = Readable.fromWeb(
     response.body as import("node:stream/web").ReadableStream
   )
@@ -374,17 +442,50 @@ async function downloadDirect(
         )
       )
     if (Date.now() - lastUpdate > 500) {
-      lastUpdate = Date.now()
-      void updateJobProgress(jobId, {
+      const now = Date.now()
+      const speed = ((bytes - lastBytes) * 1000) / (now - lastUpdate)
+      lastUpdate = now
+      lastBytes = bytes
+      const values = {
         stage: "downloading",
         progress: total ? Math.min(60, 5 + (bytes / total) * 55) : 0,
         downloadedBytes: bytes,
         totalBytes: total,
-        speed: 0,
+        speed,
+        eta: total && speed > 0 ? Math.ceil((total - bytes) / speed) : undefined,
+      }
+      progressUpdate = progressUpdate.then(() =>
+        reportProgress(jobId, workerId, values)
+      )
+      void progressUpdate.catch((error: unknown) => {
+        source.destroy(
+          error instanceof Error
+            ? error
+            : new ApiError(
+                "JOB_LEASE_LOST",
+                "The worker no longer owns this job.",
+                409
+              )
+        )
       })
     }
   })
   await pipeline(source, createWriteStream(filePath), { signal })
+  await progressUpdate
+}
+
+async function reportProgress(
+  jobId: string,
+  workerId: string,
+  values: Parameters<typeof updateJobProgress>[1]
+) {
+  const updated = await updateJobProgress(jobId, values, workerId)
+  if (!updated)
+    throw new ApiError(
+      "JOB_LEASE_LOST",
+      "The worker no longer owns this job.",
+      409
+    )
 }
 
 async function downloadWithYtDlp(

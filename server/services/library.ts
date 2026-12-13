@@ -257,10 +257,12 @@ export async function getLibrary(
     ? await db
         .select()
         .from(mediaFiles)
-        .where(inArray(
-          mediaFiles.trackId,
-          results.map((track) => track.id)
-        ))
+        .where(
+          inArray(
+            mediaFiles.trackId,
+            results.map((track) => track.id)
+          )
+        )
     : []
   const filesByTrack = new Map<string, typeof files>()
   for (const file of files) {

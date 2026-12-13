@@ -1,6 +1,8 @@
 import { defineConfig } from "drizzle-kit"
-import { loadEnvConfig } from "@next/env"
+import { createRequire } from "node:module"
 
+const require = createRequire(import.meta.url)
+const { loadEnvConfig } = require("@next/env") as typeof import("@next/env")
 loadEnvConfig(process.cwd())
 
 export default defineConfig({

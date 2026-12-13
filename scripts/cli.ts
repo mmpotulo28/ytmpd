@@ -1,11 +1,13 @@
 import { mkdir, stat, writeFile, unlink } from "node:fs/promises"
+import { createRequire } from "node:module"
 import path from "node:path"
-import { loadEnvConfig } from "@next/env"
 import { initializeDatabase } from "../server/database"
 import { readConfig } from "../server/config"
 import { runProcess, getMediaExecutables } from "../server/media/process"
 
 const command = process.argv[2] ?? "help"
+const require = createRequire(import.meta.url)
+const { loadEnvConfig } = require("@next/env") as typeof import("@next/env")
 loadEnvConfig(process.cwd())
 
 async function ensureDirectory(location: string) {

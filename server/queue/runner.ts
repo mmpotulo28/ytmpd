@@ -46,18 +46,18 @@ export function startQueueRunner() {
     convertQueue: new PQueue({ concurrency: convertConcurrency }),
     controllers: new Map(),
     timer: setInterval(() => {
-      void pump(state)
+      schedulePump(state)
     }, 800),
     recoveryTimer: setInterval(() => {
-      void recoverExpiredJobs()
+      scheduleRecovery()
     }, 10_000),
     pumping: false,
   }
   state.timer.unref()
   state.recoveryTimer.unref()
   globalThis.__wavevaultQueue = state
-  void recoverExpiredJobs()
-  void pump(state)
+  scheduleRecovery()
+  schedulePump(state)
   process.once("SIGINT", () => stopQueueRunner())
   process.once("SIGTERM", () => stopQueueRunner())
   return state
@@ -85,7 +85,7 @@ export function refreshQueueConcurrency() {
     "maxConcurrentConversions",
     1
   )
-  void pump(state)
+  schedulePump(state)
 }
 
 export function stopQueueRunner() {
@@ -99,10 +99,12 @@ export function stopQueueRunner() {
 }
 
 async function pump(state: QueueState) {
+  if (globalThis.__wavevaultQueue !== state) return
   if (state.pumping) return
   state.pumping = true
   try {
     while (
+      globalThis.__wavevaultQueue === state &&
       state.downloadQueue.size + state.downloadQueue.pending <
       state.downloadQueue.concurrency
     ) {
@@ -111,6 +113,7 @@ async function pump(state: QueueState) {
       addToQueue(state, state.downloadQueue, id)
     }
     while (
+      globalThis.__wavevaultQueue === state &&
       state.convertQueue.size + state.convertQueue.pending <
       state.convertQueue.concurrency
     ) {
@@ -174,13 +177,14 @@ function addToQueue(state: QueueState, queue: PQueue, id: string) {
         )
         .run(Date.now(), id, state.workerId)
       state.controllers.delete(id)
-      void pump(state)
+      schedulePump(state)
     }
   })
 }
 
 async function recoverExpiredJobs() {
   const { native } = getDatabase()
+  const state = globalThis.__wavevaultQueue
   const now = Date.now()
   const rows = native
     .prepare(
@@ -192,12 +196,29 @@ async function recoverExpiredJobs() {
       "UPDATE download_jobs SET status = 'queued', stage = 'recovered', worker_id = NULL, lease_expires_at = NULL, updated_at = ? WHERE status = 'active' AND lease_expires_at IS NOT NULL AND lease_expires_at <= ?"
     )
     .run(now, now)
-  for (const row of rows)
+  for (const row of rows) {
+    state?.controllers
+      .get(row.id)
+      ?.abort(new DOMException("Worker lease expired", "AbortError"))
     await appendJobEvent(
       row.id,
       "recovered",
       "Recovered after the previous worker lease expired."
     )
+  }
+}
+
+function schedulePump(state: QueueState) {
+  if (globalThis.__wavevaultQueue !== state) return
+  void pump(state).catch((error) => {
+    logger.error({ error }, "queue scheduler failed")
+  })
+}
+
+function scheduleRecovery() {
+  void recoverExpiredJobs().catch((error) => {
+    logger.error({ error }, "queue recovery check failed")
+  })
 }
 
 export async function pauseJob(id: string) {
@@ -256,6 +277,10 @@ export async function retryJob(id: string) {
       status: "queued",
       stage: "queued",
       progress: 0,
+          downloadedBytes: 0,
+          totalBytes: null,
+          speed: null,
+          eta: null,
       retryCount: 0,
       nextRetryAt: null,
       errorCode: null,
@@ -303,6 +328,10 @@ export async function retryFailedJobs() {
       status: "queued",
       stage: "queued",
       progress: 0,
+      downloadedBytes: 0,
+      totalBytes: null,
+      speed: null,
+      eta: null,
       retryCount: 0,
       nextRetryAt: null,
       errorCode: null,

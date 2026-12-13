@@ -13,6 +13,7 @@ Updated: 2026-12-13
 - [x] Added library, artist/album, playlist/import/sync/export, download/history, converter, settings, diagnostics, and backup screens/services/APIs.
 - [x] Added installation/configuration, architecture, API, security, and implementation-status documentation.
 - [x] Added local unit tests for URL/filesystem protections and Playwright smoke tests for the dashboard, navigation, and health route.
+- [x] Updated the Node ESM launcher and CLI/config loaders to load Next's CommonJS environment module through `createRequire`.
 
 ## Release verification pending
 
@@ -34,4 +35,5 @@ Updated: 2026-12-13
 ## Verification log
 
 - [x] Read the installed Next.js 16.4.6 guidance for Route Handlers, layouts, and instrumentation before implementation.
+- [x] `node --check scripts/run-next.mjs` and `git diff --check` pass.
 - [ ] No application test, lint, typecheck, build, database initialization, or browser journey has been run successfully yet; the dependency tree was unavailable while the user takes over installation.

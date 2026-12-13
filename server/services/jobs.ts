@@ -104,11 +104,12 @@ export async function getJob(id: string) {
 export async function updateJobStatus(
   id: string,
   status: JobStatus,
-  stage = status
+  stage = status,
+  workerId?: string
 ) {
   const { db } = getDatabase()
   const now = new Date()
-  await db
+  const rows = await db
     .update(downloadJobs)
     .set({
       status,
@@ -120,8 +121,19 @@ export async function updateJobStatus(
         ? { completedAt: now }
         : {}),
     })
-    .where(eq(downloadJobs.id, id))
+    .where(
+      workerId
+        ? and(
+            eq(downloadJobs.id, id),
+            eq(downloadJobs.workerId, workerId),
+            eq(downloadJobs.status, "active")
+          )
+        : eq(downloadJobs.id, id)
+    )
+    .returning({ id: downloadJobs.id })
+  if (!rows.length) return false
   await appendJobEvent(id, status, stage)
+  return true
 }
 
 export async function transitionJob(
@@ -155,13 +167,51 @@ export async function updateJobProgress(
     totalBytes?: number
     speed?: number
     eta?: number
-  }
+  },
+  workerId?: string
 ) {
   const { db } = getDatabase()
-  await db
+  const [current] = await db
+    .select({
+      status: downloadJobs.status,
+      workerId: downloadJobs.workerId,
+      stage: downloadJobs.stage,
+      progress: downloadJobs.progress,
+    })
+    .from(downloadJobs)
+    .where(eq(downloadJobs.id, id))
+    .limit(1)
+  if (
+    !current ||
+    (workerId &&
+      (current.workerId !== workerId || current.status !== "active"))
+  )
+    return false
+  const rows = await db
     .update(downloadJobs)
     .set({ ...values, updatedAt: new Date() })
-    .where(eq(downloadJobs.id, id))
+    .where(
+      workerId
+        ? and(
+            eq(downloadJobs.id, id),
+            eq(downloadJobs.workerId, workerId),
+            eq(downloadJobs.status, "active")
+          )
+        : eq(downloadJobs.id, id)
+    )
+    .returning({ id: downloadJobs.id })
+  if (!rows.length) return false
+  if (
+    values.stage !== current.stage ||
+    (values.progress !== undefined && values.progress >= current.progress + 5)
+  )
+    await appendJobEvent(id, "progress", values.stage, {
+      stage: values.stage,
+      progress: values.progress,
+      downloadedBytes: values.downloadedBytes,
+      totalBytes: values.totalBytes,
+    })
+  return true
 }
 
 export function safeJson(value: string) {

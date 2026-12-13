@@ -1,7 +1,9 @@
 import { spawn } from "node:child_process"
+import { createRequire } from "node:module"
 import path from "node:path"
-import { loadEnvConfig } from "@next/env"
 
+const require = createRequire(import.meta.url)
+const { loadEnvConfig } = require("@next/env")
 loadEnvConfig(process.cwd())
 
 const mode = process.argv[2]

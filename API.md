@@ -52,7 +52,7 @@ Errors use `{ "success": false, "error": { "code": "...", "message": "...", "rec
 | `POST /api/playlists/{id}/tracks` | Add tracks to a local playlist. |
 | `DELETE /api/playlists/{id}/tracks/{itemId}` | Remove a playlist item. |
 | `POST /api/playlists/{id}/sync` | Synchronize source playlist metadata. |
-| `GET /api/playlists/{id}/export?format=m3u|csv` | Export a local playlist. |
+| `POST /api/playlists/{id}/export` | Export a local playlist; JSON body is `{ "format": "m3u" | "csv" }`. |
 
 ## Converter, settings, system
 
