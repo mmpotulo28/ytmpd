@@ -21,11 +21,10 @@ import { fetchPublic, validatePublicUrl } from "../security/network"
 import { ensureInsideRoot } from "../security/paths"
 import {
   atomicMove,
-  attachMediaFile,
   createOutputPath,
   getDefaultStorageRoot,
 } from "../services/storage"
-import { createTrack } from "../services/library"
+import { attachMediaFile, createTrack } from "../services/library"
 import {
   appendJobEvent,
   safeJson,
