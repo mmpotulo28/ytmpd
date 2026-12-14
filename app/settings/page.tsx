@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   CheckCircle2,
@@ -51,8 +51,8 @@ const inputClass =
   "mt-1.5 h-10 w-full rounded-lg border bg-background px-3 text-sm outline-none focus:border-primary"
 
 export default function SettingsPage() {
-  const [draft, setDraft] = useState<Settings>({})
-  const [domainList, setDomainList] = useState("")
+  const [draft, setDraft] = useState<Settings | null>(null)
+  const [domainList, setDomainList] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const { setTheme } = useTheme()
   const client = useQueryClient()
@@ -68,22 +68,19 @@ export default function SettingsPage() {
     queryKey: ["system-storage"],
     queryFn: () => apiRequest<Storage>("/api/system/storage"),
   })
-  useEffect(() => {
-    if (settings.data) {
-      setDraft(settings.data)
-      setDomainList(settings.data.acquisitionDomains?.join(", ") ?? "")
-    }
-  }, [settings.data])
+  const currentDraft: Settings = { ...settings.data, ...draft }
+  const currentDomainList =
+    domainList ?? currentDraft.acquisitionDomains?.join(", ") ?? ""
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
-    setDraft((current) => ({ ...current, [key]: value }))
+    setDraft((current) => ({ ...settings.data, ...current, [key]: value }))
   }
   async function save(event: React.FormEvent) {
     event.preventDefault()
     setSaving(true)
     const value = {
-      ...draft,
-      acquisitionDomains: domainList
+      ...currentDraft,
+      acquisitionDomains: currentDomainList
         .split(",")
         .map((item) => item.trim().toLowerCase())
         .filter(Boolean),
@@ -126,7 +123,7 @@ export default function SettingsPage() {
               Theme
               <select
                 className={inputClass}
-                value={draft.theme ?? "dark"}
+                value={currentDraft.theme ?? "dark"}
                 onChange={(event) =>
                   update("theme", event.target.value as Settings["theme"])
                 }
@@ -140,7 +137,7 @@ export default function SettingsPage() {
               Default audio format
               <select
                 className={inputClass}
-                value={draft.defaultAudioFormat ?? "mp3"}
+                value={currentDraft.defaultAudioFormat ?? "mp3"}
                 onChange={(event) =>
                   update("defaultAudioFormat", event.target.value)
                 }
@@ -154,7 +151,7 @@ export default function SettingsPage() {
               Default bitrate
               <select
                 className={inputClass}
-                value={draft.defaultAudioBitrate ?? 320}
+                value={currentDraft.defaultAudioBitrate ?? 320}
                 onChange={(event) =>
                   update("defaultAudioBitrate", Number(event.target.value))
                 }
@@ -170,7 +167,7 @@ export default function SettingsPage() {
               Duplicate handling
               <select
                 className={inputClass}
-                value={draft.duplicatePolicy ?? "preserve"}
+                value={currentDraft.duplicatePolicy ?? "preserve"}
                 onChange={(event) =>
                   update("duplicatePolicy", event.target.value)
                 }
@@ -200,7 +197,7 @@ export default function SettingsPage() {
                 min={1}
                 max={8}
                 className={inputClass}
-                value={draft.maxConcurrentDownloads ?? 3}
+                value={currentDraft.maxConcurrentDownloads ?? 3}
                 onChange={(event) =>
                   update("maxConcurrentDownloads", Number(event.target.value))
                 }
@@ -213,7 +210,7 @@ export default function SettingsPage() {
                 min={1}
                 max={4}
                 className={inputClass}
-                value={draft.maxConcurrentConversions ?? 1}
+                value={currentDraft.maxConcurrentConversions ?? 1}
                 onChange={(event) =>
                   update("maxConcurrentConversions", Number(event.target.value))
                 }
@@ -226,7 +223,7 @@ export default function SettingsPage() {
                 min={0}
                 max={10}
                 className={inputClass}
-                value={draft.maxRetries ?? 3}
+                value={currentDraft.maxRetries ?? 3}
                 onChange={(event) =>
                   update("maxRetries", Number(event.target.value))
                 }
@@ -250,7 +247,7 @@ export default function SettingsPage() {
               Music directory
               <input
                 className={inputClass}
-                value={draft.musicDirectory ?? ""}
+                value={currentDraft.musicDirectory ?? ""}
                 onChange={(event) =>
                   update("musicDirectory", event.target.value)
                 }
@@ -265,7 +262,7 @@ export default function SettingsPage() {
               File name template
               <input
                 className={inputClass}
-                value={draft.outputTemplate ?? "{artist} - {title}"}
+                value={currentDraft.outputTemplate ?? "{artist} - {title}"}
                 onChange={(event) =>
                   update("outputTemplate", event.target.value)
                 }
@@ -304,7 +301,7 @@ export default function SettingsPage() {
               yt-dlp enabled domains
               <input
                 className={inputClass}
-                value={domainList}
+                value={currentDomainList}
                 onChange={(event) => setDomainList(event.target.value)}
                 placeholder="permitted-source.example, another.example"
               />

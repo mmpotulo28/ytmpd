@@ -23,14 +23,12 @@ type QueueState = {
 }
 
 declare global {
-  // eslint-disable-next-line no-var
   var __wavevaultQueue: QueueState | undefined
 }
 
 export function startQueueRunner() {
   if (globalThis.__wavevaultQueue) return globalThis.__wavevaultQueue
   const workerId = `${process.pid}:${randomUUID()}`
-  const native = getDatabase().native
   const config = process.env as Record<string, string | undefined>
   const downloadConcurrency = readConcurrency(
     "maxConcurrentDownloads",

@@ -1,7 +1,7 @@
 import "server-only"
 
 import { createWriteStream } from "node:fs"
-import { mkdir, readdir, rename, rm, stat } from "node:fs/promises"
+import { readdir, rename, rm, stat } from "node:fs/promises"
 import path from "node:path"
 import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
@@ -10,10 +10,8 @@ import { getDatabase, createId } from "../database"
 import {
   downloadJobs,
   mediaFiles,
-  playlists,
   storageRoots,
   trackSources,
-  tracks,
 } from "../database/schema"
 import { ApiError } from "../api"
 import { readConfig } from "../config"

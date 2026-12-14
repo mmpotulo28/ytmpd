@@ -1,15 +1,15 @@
 "use client"
 
+import Image from "next/image"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   ArrowLeft,
-  ArrowUpRight,
   CheckCircle2,
   Download,
   FileDown,
-  LoaderCircle,
   Music2,
   Play,
   RefreshCw,
@@ -55,6 +55,7 @@ function time(value?: number | null) {
 }
 
 export function PlaylistDetail({ initial }: { initial: Playlist }) {
+  const router = useRouter()
   const [selected, setSelected] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(initial.name)
@@ -129,7 +130,7 @@ export function PlaylistDetail({ initial }: { initial: Playlist }) {
       return
     try {
       await apiMutation(`/api/playlists/${playlist.id}`, "DELETE")
-      window.location.href = "/playlists"
+      router.push("/playlists")
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Could not delete playlist"
@@ -404,9 +405,12 @@ export function PlaylistDetail({ initial }: { initial: Playlist }) {
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-md bg-muted">
                     {item.track?.artworkId ? (
-                      <img
+                      <Image
                         src={`/api/media/${item.track.artworkId}/artwork`}
                         alt=""
+                        width={36}
+                        height={36}
+                        unoptimized
                         className="size-full object-cover"
                       />
                     ) : (

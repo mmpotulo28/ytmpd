@@ -71,7 +71,7 @@ export async function GET(
         status: 416,
         headers: { ...baseHeaders, "content-range": `bytes */${info.size}` },
       })
-    let start = match[1]
+    const start = match[1]
       ? Number(match[1])
       : Math.max(0, info.size - Number(match[2]))
     let end = match[2] && match[1] ? Number(match[2]) : info.size - 1

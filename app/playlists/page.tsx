@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
@@ -38,6 +39,7 @@ function duration(seconds: number) {
 }
 
 export default function PlaylistsPage() {
+  const router = useRouter()
   const [query, setQuery] = useState("")
   const [view, setView] = useState<"grid" | "list">("grid")
   const [dialog, setDialog] = useState<"create" | "import" | null>(null)
@@ -85,7 +87,7 @@ export default function PlaylistsPage() {
       setUrl("")
       toast.success("Playlist imported")
       await client.invalidateQueries({ queryKey: ["playlists"] })
-      window.location.href = `/playlists/${result.id}`
+      router.push(`/playlists/${result.id}`)
     } catch (error) {
       toast.error(
         error instanceof Error ? error.message : "Could not import playlist"

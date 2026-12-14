@@ -1,6 +1,6 @@
 import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
-import { eq, inArray } from "drizzle-orm"
+import { eq } from "drizzle-orm"
 import { apiRoute, apiSuccess } from "@/server/api"
 import { getDatabase } from "@/server/database"
 import { mediaFiles } from "@/server/database/schema"

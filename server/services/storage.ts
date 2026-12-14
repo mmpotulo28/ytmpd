@@ -66,7 +66,10 @@ export async function createOutputPath(
   const candidate = `${base}.${extension}`
   const safe = await ensureInsideRoot(
     root,
-    path.relative(root, path.join(directory, candidate)),
+    path.relative(
+      root,
+      path.join(/* turbopackIgnore: true */ directory, candidate)
+    ),
     true
   )
   let filePath = safe

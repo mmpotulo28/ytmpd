@@ -1,5 +1,5 @@
 import { getDatabase } from "@/server/database"
-import { apiError, apiRoute } from "@/server/api"
+import { apiRoute } from "@/server/api"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"

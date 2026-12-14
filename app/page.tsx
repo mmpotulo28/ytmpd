@@ -1,12 +1,11 @@
 import Link from "next/link"
+import Image from "next/image"
 import {
   Activity,
   ArrowRight,
   ArrowUpRight,
-  AudioLines,
   CheckCircle2,
   Disc3,
-  Download,
   FileAudio,
   HardDrive,
   Library,
@@ -131,9 +130,12 @@ export default async function DashboardPage() {
                     >
                       <div className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted">
                         {artworkId ? (
-                          <img
+                          <Image
                             src={`/api/media/${artworkId}/artwork`}
                             alt=""
+                            width={40}
+                            height={40}
+                            unoptimized
                             className="size-full object-cover"
                           />
                         ) : (

@@ -1,23 +1,20 @@
 "use client"
 
 import Link from "next/link"
+import Image from "next/image"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   AudioLines,
-  ArrowDownUp,
-  Check,
   ChevronLeft,
   ChevronRight,
   Disc3,
   Heart,
   ListPlus,
-  MoreHorizontal,
   Music2,
   Play,
   RefreshCw,
   Search,
-  SlidersHorizontal,
   Trash2,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -56,10 +53,6 @@ function duration(value?: number | null) {
   if (!value) return "—"
   return `${Math.floor(value / 60)}:${String(Math.floor(value % 60)).padStart(2, "0")}`
 }
-function bytes(value: number) {
-  return `${(value / 1024 / 1024).toFixed(1)} MB`
-}
-
 export default function LibraryPage() {
   const [query, setQuery] = useState("")
   const [debounced, setDebounced] = useState("")
@@ -311,9 +304,12 @@ export default function LibraryPage() {
                       className="group relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-muted text-muted-foreground disabled:opacity-40"
                     >
                       {track.artworkId ? (
-                        <img
+                        <Image
                           src={`/api/media/${track.artworkId}/artwork`}
                           alt=""
+                          width={40}
+                          height={40}
+                          unoptimized
                           className="size-full object-cover"
                         />
                       ) : (

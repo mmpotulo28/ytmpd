@@ -38,9 +38,14 @@ export async function storeArtwork(data: Buffer, mimeType: string) {
   await mkdir(config.artworkDirectory, { recursive: true })
   const id = randomUUID()
   const relativePath = `${checksum}.${extension}`
-  await writeFile(path.join(config.artworkDirectory, relativePath), data, {
-    flag: "wx",
-  }).catch((error) => {
+  await writeFile(
+    path.join(
+      /* turbopackIgnore: true */ config.artworkDirectory,
+      relativePath
+    ),
+    data,
+    { flag: "wx" }
+  ).catch((error) => {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error
   })
   await db

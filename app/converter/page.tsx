@@ -6,7 +6,6 @@ import {
   AudioLines,
   CheckCircle2,
   FileAudio,
-  FileVideo2,
   LoaderCircle,
   Music2,
   Settings2,
@@ -33,7 +32,6 @@ type Track = {
   artist: string
   mediaFiles: Array<{ id: string; isMissing: boolean }>
 }
-const formats = ["mp3", "m4a", "aac", "wav", "flac", "opus"]
 const qualities = [128, 192, 256, 320]
 
 export default function ConverterPage() {

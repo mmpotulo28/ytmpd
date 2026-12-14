@@ -1,7 +1,7 @@
 import { apiRoute, apiSuccess } from "@/server/api"
 import { getLibrary } from "@/server/services/library"
 import { z } from "zod"
-import { apiError, readJson } from "@/server/api"
+import { readJson } from "@/server/api"
 import { createTrack } from "@/server/services/library"
 import { getDatabase, createId } from "@/server/database"
 import { trackSources } from "@/server/database/schema"

@@ -1,4 +1,4 @@
-import { apiRoute, apiSuccess, readJson } from "@/server/api"
+import { apiRoute, apiSuccess } from "@/server/api"
 import { getSettings, updateSettings } from "@/server/services/settings"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"

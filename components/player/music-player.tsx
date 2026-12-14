@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import { useEffect, useRef, useState } from "react"
 import {
   Heart,
@@ -169,9 +170,12 @@ export function MusicPlayer() {
         <div className="grid h-[76px] grid-cols-[1fr_1.4fr_1fr] items-center gap-4 px-4 md:px-7">
           <div className="flex min-w-0 items-center gap-3">
             {current ? (
-              <img
+              <Image
                 src={artwork ?? "/artwork-fallback.svg"}
                 alt=""
+                width={44}
+                height={44}
+                unoptimized
                 className="size-11 rounded-md bg-muted object-cover"
               />
             ) : (

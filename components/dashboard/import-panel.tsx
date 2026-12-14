@@ -1,5 +1,7 @@
 "use client"
 
+import Image from "next/image"
+import { useRouter } from "next/navigation"
 import { useRef, useState, type FormEvent } from "react"
 import {
   ArrowUpRight,
@@ -20,6 +22,7 @@ import { apiMutation, apiRequest } from "@/lib/api-client"
 import type { AnalysisResult, TrackMetadata } from "@/server/providers/types"
 
 export function ImportPanel() {
+  const router = useRouter()
   const [input, setInput] = useState("")
   const [result, setResult] = useState<AnalysisResult | null>(null)
   const [busy, setBusy] = useState(false)
@@ -125,7 +128,7 @@ export function ImportPanel() {
           ? `Imported ${playlist.name} · first ${playlist.trackCount.toLocaleString()} tracks (2,500 item limit)`
           : `Imported ${playlist.name}`
       )
-      window.location.href = `/playlists/${playlist.id}`
+      router.push(`/playlists/${playlist.id}`)
     } catch (error) {
       toast.error(
         error instanceof Error
@@ -295,9 +298,12 @@ export function ImportPanel() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-accent text-accent-foreground">
                 {result.playlist.artworkUrl ? (
-                  <img
+                  <Image
                     src={result.playlist.artworkUrl}
                     alt=""
+                    width={48}
+                    height={48}
+                    unoptimized
                     className="size-12 rounded-xl object-cover"
                   />
                 ) : (
@@ -354,9 +360,12 @@ function TrackPreview({
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
       {track.artworkUrl ? (
-        <img
+        <Image
           src={track.artworkUrl}
           alt=""
+          width={64}
+          height={64}
+          unoptimized
           className="size-16 rounded-xl bg-muted object-cover"
         />
       ) : (

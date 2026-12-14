@@ -1,17 +1,16 @@
 "use client"
 
+import Link from "next/link"
 import { useEffect, useMemo, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import {
   Activity,
-  ArrowDownToLine,
   CheckCircle2,
   CirclePause,
   CirclePlay,
   Clock3,
   Download,
   LoaderCircle,
-  MoreHorizontal,
   RotateCcw,
   Trash2,
   XCircle,
@@ -348,9 +347,9 @@ export default function DownloadsPage() {
               }
               description="Analyze a supported audio URL or convert a local file to see it here."
               action={
-                <a href="/" className="text-xs font-medium text-primary">
+                <Link href="/" className="text-xs font-medium text-primary">
                   Add audio
-                </a>
+                </Link>
               }
             />
           </div>

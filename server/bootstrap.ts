@@ -5,7 +5,6 @@ import { logger } from "./logger"
 import { startQueueRunner } from "./queue/runner"
 
 declare global {
-  // eslint-disable-next-line no-var
   var __wavevaultBootstrap: Promise<void> | undefined
 }
 

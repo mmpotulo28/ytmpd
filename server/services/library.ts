@@ -6,7 +6,6 @@ import {
   downloadJobs,
   mediaFiles,
   playbackHistory,
-  playlistTracks,
   trackSources,
   tracks,
 } from "../database/schema"

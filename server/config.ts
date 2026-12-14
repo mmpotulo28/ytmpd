@@ -33,7 +33,8 @@ export function readConfig() {
     throw new Error(`Invalid WaveVault configuration: ${parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ")}`)
   }
 
-  const resolvePath = (value: string) => path.resolve(process.cwd(), value)
+  const resolvePath = (value: string) =>
+    path.resolve(/* turbopackIgnore: true */ process.cwd(), value)
   const config = parsed.data
   const resolved = {
     ...config,
