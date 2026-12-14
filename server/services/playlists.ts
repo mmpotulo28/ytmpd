@@ -391,7 +391,7 @@ export async function exportPlaylist(
 export async function createPlaylistFromAnalysis(
   name: string,
   sourceUrl: string,
-  tracks: TrackMetadata[]
+  items: TrackMetadata[]
 ) {
   const created = await createPlaylist({
     name,
@@ -402,8 +402,8 @@ export async function createPlaylistFromAnalysis(
   const { db } = getDatabase()
   const now = new Date()
   await db.transaction(async (tx) => {
-    for (let position = 0; position < tracks.length; position++) {
-      const metadata = tracks[position]
+    for (let position = 0; position < items.length; position++) {
+      const metadata = items[position]
       const source = metadata.providerTrackId
         ? tx
             .select()

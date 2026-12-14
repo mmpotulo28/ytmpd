@@ -3,6 +3,7 @@ import "server-only"
 import { createHash, randomUUID } from "node:crypto"
 import { mkdir, writeFile } from "node:fs/promises"
 import path from "node:path"
+import { Readable } from "node:stream"
 import { eq } from "drizzle-orm"
 import { ApiError } from "../api"
 import { readConfig } from "../config"
@@ -69,7 +70,10 @@ export async function storeArtworkFromUrl(source: string) {
     )
   const chunks: Buffer[] = []
   let size = 0
-  for await (const chunk of response.body) {
+  const body = Readable.fromWeb(
+    response.body as import("node:stream/web").ReadableStream
+  )
+  for await (const chunk of body) {
     const buffer = Buffer.from(chunk)
     size += buffer.length
     if (size > 8 * 1024 * 1024)

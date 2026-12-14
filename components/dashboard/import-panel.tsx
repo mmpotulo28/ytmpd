@@ -12,7 +12,7 @@ import {
   Plus,
   Sparkles,
   Upload,
-  Youtube,
+  Video,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -231,7 +231,7 @@ export function ImportPanel() {
         </form>
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[11px] text-muted-foreground">
           <span className="inline-flex items-center gap-1.5">
-            <Youtube size={13} />
+            <Video size={13} />
             YouTube metadata
           </span>
           <span className="inline-flex items-center gap-1.5">

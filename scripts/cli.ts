@@ -57,9 +57,12 @@ async function doctor() {
     checkTool("FFprobe", executables.ffprobe),
     checkTool("yt-dlp", executables.ytdlp, ["--version"]),
   ])
+  const sqliteVersion = database.native
+    .prepare("select sqlite_version() as version")
+    .get() as { version: string }
   const rows = [
     ["Node.js", process.version, Number(process.versions.node.split(".")[0]) >= 22],
-    ["SQLite", database.native.prepare("select sqlite_version() as version").get().version as string, true],
+    ["SQLite", sqliteVersion.version, true],
     ["FFmpeg", ffmpeg.version ?? "Not installed", ffmpeg.available],
     ["FFprobe", ffprobe.version ?? "Not installed", ffprobe.available],
     ["yt-dlp", ytdlp.version ?? "Optional · not installed", ytdlp.available],

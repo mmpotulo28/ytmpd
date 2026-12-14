@@ -30,7 +30,7 @@ type Playlist = {
   trackCount: number
   availableCount: number
   duration: number
-  lastSyncedAt?: string | null
+  lastSyncedAt?: Date | string | null
 }
 function duration(seconds: number) {
   const value = Math.floor(seconds || 0)

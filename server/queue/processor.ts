@@ -33,7 +33,7 @@ import {
 } from "../services/jobs"
 import { convertAudio } from "../media/ffmpeg"
 import { probeMedia } from "../media/ffprobe"
-import { readAudioMetadata } from "../media/metadata"
+import { readAudioMetadataOrEmpty } from "../media/metadata"
 import { getMediaExecutables, runProcess } from "../media/process"
 import { getSetting } from "../services/settings"
 
@@ -174,7 +174,7 @@ export async function executeJob(
     if (signal.aborted)
       throw signal.reason ?? new DOMException("Cancelled", "AbortError")
     const probe = await probeMedia(outputPath)
-    const embedded = await readAudioMetadata(outputPath).catch(() => ({}))
+    const embedded = await readAudioMetadataOrEmpty(outputPath)
     const title = String(
       payload.title ??
         embedded.title ??

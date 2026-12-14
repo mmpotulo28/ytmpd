@@ -8,7 +8,7 @@ import { eq } from "drizzle-orm"
 import { apiError, apiRoute, apiSuccess } from "@/server/api"
 import { getDatabase } from "@/server/database"
 import { mediaFiles } from "@/server/database/schema"
-import { readAudioMetadata } from "@/server/media/metadata"
+import { readAudioMetadataOrEmpty } from "@/server/media/metadata"
 import { probeMedia } from "@/server/media/ffprobe"
 import { getSetting } from "@/server/services/settings"
 import {
@@ -98,7 +98,7 @@ export async function POST(request: Request) {
         await rm(temporary, { force: true })
         return apiSuccess({ trackId: existing.trackId, duplicate: true })
       }
-      const metadata = await readAudioMetadata(temporary).catch(() => ({}))
+      const metadata = await readAudioMetadataOrEmpty(temporary)
       const root = await getDefaultStorageRoot()
       const template = await getSetting("outputTemplate", "{artist} - {title}")
       const output = await createOutputPath(

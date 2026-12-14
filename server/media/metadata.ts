@@ -2,7 +2,25 @@ import "server-only"
 
 import { parseFile } from "music-metadata"
 
-export async function readAudioMetadata(filePath: string) {
+export type AudioMetadata = {
+  title?: string
+  artist?: string
+  album?: string
+  albumArtist?: string
+  genre?: string
+  releaseYear?: number
+  trackNumber?: number
+  duration?: number
+  bitrate?: number
+  sampleRate?: number
+  codec?: string
+  artworkData?: Buffer
+  artworkMimeType?: string
+}
+
+export async function readAudioMetadata(
+  filePath: string
+): Promise<AudioMetadata> {
   const metadata = await parseFile(filePath, {
     duration: true,
     skipCovers: false,
@@ -12,10 +30,10 @@ export async function readAudioMetadata(filePath: string) {
     title: metadata.common.title?.trim() || undefined,
     artist: metadata.common.artist?.trim() || undefined,
     album: metadata.common.album?.trim() || undefined,
-    albumArtist: metadata.common.albumartist?.trim() || undefined,
-    genre: metadata.common.genre?.[0],
+    albumArtist: metadata.common.albumArtist?.trim() || undefined,
+    genre: metadata.common.genres?.[0],
     releaseYear: metadata.common.year,
-    trackNumber: metadata.common.track.no,
+    trackNumber: metadata.common.trackNumber,
     duration: metadata.format.duration,
     bitrate: metadata.format.bitrate
       ? Math.round(metadata.format.bitrate / 1000)
@@ -27,5 +45,15 @@ export async function readAudioMetadata(filePath: string) {
         ? Buffer.from(picture.data)
         : undefined,
     artworkMimeType: picture?.format,
+  }
+}
+
+export async function readAudioMetadataOrEmpty(
+  filePath: string
+): Promise<AudioMetadata> {
+  try {
+    return await readAudioMetadata(filePath)
+  } catch {
+    return {}
   }
 }

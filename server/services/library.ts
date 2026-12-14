@@ -12,7 +12,7 @@ import {
 } from "../database/schema"
 import { checksumFile } from "./storage"
 import { probeMedia } from "../media/ffprobe"
-import { readAudioMetadata } from "../media/metadata"
+import { readAudioMetadataOrEmpty } from "../media/metadata"
 import { storeArtwork } from "../media/artwork"
 import { ApiError } from "../api"
 
@@ -77,7 +77,7 @@ export async function attachMediaFile(
     stat(filePath)
   )
   const probed = await probeMedia(filePath)
-  const embedded = await readAudioMetadata(filePath).catch(() => ({}))
+  const embedded = await readAudioMetadataOrEmpty(filePath)
   const artworkId =
     embedded.artworkData && embedded.artworkMimeType
       ? await storeArtwork(
@@ -148,7 +148,7 @@ export async function importMediaFile(
       possibleDuplicate: false,
     }
   }
-  const metadata = await readAudioMetadata(filePath).catch(() => ({}))
+  const metadata = await readAudioMetadataOrEmpty(filePath)
   const probe = await probeMedia(filePath)
   const title = metadata.title || fileName.replace(/\.[^.]+$/, "")
   const artist = metadata.artist || "Unknown Artist"
@@ -202,7 +202,7 @@ export async function importMediaFile(
       lastCheckedAt: now,
       createdAt: now,
     })
-  return { trackId, ...attached, possibleDuplicate: !!possibleDuplicate }
+  return { ...attached, possibleDuplicate: !!possibleDuplicate }
 }
 
 export function normalize(value: string) {

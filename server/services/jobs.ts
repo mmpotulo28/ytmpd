@@ -104,7 +104,7 @@ export async function getJob(id: string) {
 export async function updateJobStatus(
   id: string,
   status: JobStatus,
-  stage = status,
+  stage: string = status,
   workerId?: string
 ) {
   const { db } = getDatabase()

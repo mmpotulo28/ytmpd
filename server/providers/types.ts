@@ -16,6 +16,7 @@ export type TrackMetadata = {
   artist: string
   album?: string
   duration?: number
+  format?: string
   artworkUrl?: string
   releaseDate?: string
   availability: "metadata" | "acquisition_requires_confirmation" | "unavailable"

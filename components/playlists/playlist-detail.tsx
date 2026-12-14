@@ -46,7 +46,7 @@ type Playlist = {
   description?: string | null
   sourceType: string
   sourceUrl?: string | null
-  lastSyncedAt?: string | null
+  lastSyncedAt?: Date | string | null
   tracks: TrackItem[]
 }
 function time(value?: number | null) {
