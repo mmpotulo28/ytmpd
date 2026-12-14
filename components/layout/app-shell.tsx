@@ -19,7 +19,6 @@ import {
   ListMusic,
   Menu,
   Moon,
-  Music2,
   Search,
   Settings,
   Sun,

@@ -1,3 +1,6 @@
 {
-  "cSpell.words": ["youtube"]
+  "cSpell.words": [
+    "youtube"
+  ],
+  "js/ts.tsdk.path": "node_modules\\typescript\\lib"
 }
